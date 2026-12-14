@@ -11,6 +11,12 @@ export default async function cleanup() {
   }
   for (const f of await readdir('.local/mail').catch(() => [])) {
     const path = '.local/mail/' + f
-    if ((await readFile(path, 'utf8')).startsWith(db + '@example.org\n')) await unlink(path)
+    const message = await readFile(path, 'utf8')
+    if (
+      [db, db + '-owner', db + '-employee'].some((prefix) =>
+        message.startsWith(prefix + '@example.org\n'),
+      )
+    )
+      await unlink(path)
   }
 }

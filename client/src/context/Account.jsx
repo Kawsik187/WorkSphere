@@ -33,6 +33,7 @@ export function Provider({ children }) {
     setAccess(null)
     update(null)
     client.removeQueries({ queryKey: ['sessions'] })
+    client.removeQueries({ queryKey: ['workspace'] })
   }
   async function signOut() {
     await api('logout', {})

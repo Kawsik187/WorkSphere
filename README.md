@@ -2,7 +2,9 @@
 
 Manage smarter. Collaborate better. Deliver faster.
 
-Phase 1 establishes account access for a project management platform. The goal is to help small teams organize projects and identify capacity problems without a complicated setup. The landing page demonstrates an editable sample board. Persisted data currently covers accounts, preferences, sessions and authentication events.
+WorkSphere helps teams keep projects, membership and work profiles separate across organizations. Phase 2 supports verified accounts, three-step onboarding, workspace switching, invitations, role management, private projects and template tasks. The landing page board remains a local demonstration.
+
+[Owner overview](docs/screenshots/workspace.png) · [Employee view on mobile](docs/screenshots/employee.png)
 
 ![Desktop landing page](docs/screenshots/home.png)
 
@@ -29,7 +31,9 @@ npm run dev
 - [Express health](http://127.0.0.1:4100/api/v1/health) and [database readiness](http://127.0.0.1:4100/api/v1/ready).
 - [OpenAPI 3.1 JSON](http://localhost:5173/api/v1/openapi.json). The client proxies /api to Express. Writes require the configured Origin, X-WorkSphere header set to 1 and JSON, including an empty object for bodyless actions.
 
-After registration, open the newest verification message in .local/mail and visit the full link including its fragment. This directory is a development mailbox. Never share it. Password reset links also arrive here. The authenticated app opens at /app and includes profile, appearance, password and session controls. Workspace creation and invitations start in Phase 2.
+After registration, open the newest verification message in .local/mail and visit the full link including its fragment. This directory is a development mailbox. Never share it. Password reset links also arrive here. The authenticated app opens at /app and includes profile, appearance, password and session controls. Use [Workspaces](http://localhost:5173/workspaces) to create or switch organizations. New users can continue onboarding in the original tab after verification. Step 2 sends invitations individually and step 3 creates a template project. Resume from the workspace overview if you exit early.
+
+To try an invitation, open its local mail link in a separate browser profile. Sign in or register with the exact recipient address. Verify in a second tab, return to the open invitation and choose Join workspace. Reopen the original invitation link if you closed its tab. Use Team to change a role, remove someone or resend a pending invitation. Settings supports password-confirmed ownership transfer and soft deletion. Private projects are visible only to explicit participants.
 
 ### Optional demo account
 
@@ -40,9 +44,19 @@ $env:ENABLE_DEMO_MODE = 'true'
 npm.cmd run seed
 Remove-Item Env:ENABLE_DEMO_MODE
 Get-Content .local/demo.json
+Get-Content .local/team.json
 ```
 
-The script creates an ordinary verified account for hari@worksphere.test with a unique password. It preserves existing accounts. The password file is local and ignored by Git. Disabling seeding does not remove a user from MongoDB. There is no demo administrator or login bypass.
+The seed creates verified local accounts with random passwords. It preserves existing accounts and skips existing workspace slugs. Password files are ignored by Git. Disabling seeding does not delete records. There is no administrator shortcut.
+
+| Account | TechNova Solutions | CreativeLabs Studio |
+| --- | --- | --- |
+| hari@worksphere.test | Owner | Manager |
+| priya@worksphere.test | Manager | Owner |
+| raj@worksphere.test | Employee | No membership |
+| kumar@worksphere.test | No membership | Employee |
+
+Sign in as Hari and open [TechNova](http://localhost:5173/app/technova/dashboard) or [CreativeLabs](http://localhost:5173/app/creativelabs/dashboard). Each organization starts with its own team, project and three tasks. The initial Free plan allows five active members and three active projects. Full task editing is planned for Phase 3.
 
 ### Configuration
 
@@ -79,4 +93,4 @@ The browser suite builds the frontend, serves a preview, opens Chrome or Chromiu
 
 ### Hosting direction
 
-Build with npm ci and npm run build. Host client/dist behind HTTPS with SPA fallback and proxy /api to the Node service before applying the fallback. Run npm start with NODE_ENV=production, an exact HTTPS client origin, Atlas URI, separate persistent signing keys and configured SMTP. Check proxy origin forwarding and per-client rate limiting in staging. Do not copy local data, credentials or test fixtures. Tenant authorization, distributed infrastructure and production hardening remain outstanding. No cloud deployment has been performed.
+Build with npm ci and npm run build. Host client/dist behind HTTPS with SPA fallback and proxy /api to the Node service before applying the fallback. Run npm start with NODE_ENV=production, an exact HTTPS client origin, Atlas URI, separate persistent signing keys and configured SMTP. Check proxy origin forwarding and per-client rate limiting in staging. Do not copy local data, credentials or test fixtures. Distributed infrastructure, broader testing of future tenant modules and production hardening remain outstanding. No cloud deployment has been performed.

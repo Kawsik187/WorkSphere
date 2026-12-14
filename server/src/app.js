@@ -1,3 +1,4 @@
+import { router as tenants } from './routes/tenants.js'
 import { spec } from './docs/openapi.js'
 import express from 'express'
 import helmet from 'helmet'
@@ -29,6 +30,7 @@ app.get('/api/v1/ready', async (req, res) => {
   ok(res, { status: 'ready' })
 })
 app.use('/api/v1/auth', router)
+app.use('/api/v1/tenants', tenants)
 app.use(() => reject(404, 'Page not found.', 'NOT_FOUND'))
 app.use((err, req, res, _next) => {
   let { status = 500, message, errorCode = 'INTERNAL_ERROR' } = err
@@ -40,7 +42,10 @@ app.use((err, req, res, _next) => {
     errorCode = 'VALIDATION'
   } else if (err.code === 11000) {
     status = 409
-    message = 'That email is already registered.'
+    message =
+      req.path === '/api/v1/auth/register'
+        ? 'That email is already registered.'
+        : 'This record already exists.'
     errorCode = 'CONFLICT'
   } else if (!err.errorCode) {
     message = status >= 500 ? 'Service unavailable. Try again shortly.' : 'Invalid request.'

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, Navigate } from 'react-router-dom'
+import { Link, useNavigate, Navigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { motion } from 'framer-motion'
@@ -44,7 +44,14 @@ export default function Auth({ action }) {
     [done, finish] = useState(false)
   const { user, signIn, update, clear, isPending } = useAuth()
   const navigate = useNavigate()
-  if (user && (login || signup)) return <Navigate to="/app" replace />
+  const { hash } = useLocation()
+  const invite = /^#invite\/[a-z0-9-]+\/[a-f0-9]{64}$/.test(hash) ? hash : ''
+  const destination = invite
+    ? '/' + invite.slice(1).replace(/\/([a-f0-9]{64})$/, '#$1')
+    : signup
+      ? '/onboarding'
+      : '/app'
+  if (user && (login || signup)) return <Navigate to={destination} replace />
   async function submit(fields) {
     setError(null)
     try {
@@ -61,7 +68,7 @@ export default function Auth({ action }) {
       const data = await api(action, fields)
       if (login || signup) {
         signIn(data)
-        navigate('/app', { replace: true })
+        navigate(destination, { replace: true })
         return
       }
       if (reset) clear()
@@ -138,7 +145,7 @@ export default function Auth({ action }) {
             {login || signup ? (
               <p className="text-center text-sm">
                 {login ? 'New to WorkSphere?' : 'Already have an account?'}{' '}
-                <Link className="accent" to={login ? '/register' : '/login'}>
+                <Link className="accent" to={(login ? '/register' : '/login') + invite}>
                   {login ? 'Start free' : 'Log in'}
                 </Link>
               </p>

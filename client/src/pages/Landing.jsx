@@ -26,7 +26,7 @@ const links = {
 const questions = [
   [
     'What can I try today?',
-    'Create an account, verify your email and manage your sessions. The interactive board uses sample tasks. Changes to the demo stay in this tab until you leave the page.',
+    'Verify your email, create a workspace, invite teammates and set up a project. The interactive board uses sample tasks. Changes to the demo stay in this tab until you leave the page.',
   ],
   ['Is a credit card required?', 'No. Registration is free and no payment details are collected.'],
   [

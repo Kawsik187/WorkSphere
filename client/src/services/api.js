@@ -4,7 +4,7 @@ export function setAccess(value, userId) {
   owner = userId
 }
 async function send(path, body, method) {
-  const response = await fetch('/api/v1/auth/' + path, {
+  const response = await fetch('/api/v1/' + (path.startsWith('tenants') ? path : 'auth/' + path), {
     method: method || (body ? 'POST' : 'GET'),
     headers: {
       'X-WorkSphere': '1',

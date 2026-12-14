@@ -1,0 +1,263 @@
+.spaceDirectory,
+.setup {
+  width: min(92%, 900px);
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.spaceDirectory header,
+.spread {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.spaceDirectory header {
+  height: 94px;
+}
+.spaceDirectory > section {
+  margin: 44px auto;
+  max-width: 720px;
+}
+.spaceDirectory .spread {
+  margin-bottom: 24px;
+}
+.spaceChoice {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding-block: 18px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.spaceChoice.panel:hover,
+.projectLink:hover {
+  color: var(--link);
+  border-color: var(--brand);
+}
+.spaceChoice h2 {
+  font-size: 18px;
+}
+.role {
+  color: var(--link);
+  background: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 20px;
+}
+.empty {
+  text-align: center;
+  padding: 60px 20px !important;
+}
+.empty > svg.lucide {
+  width: 42px;
+  height: 42px;
+  color: var(--brand);
+  margin: 0 auto 20px;
+}
+.empty p {
+  color: var(--muted);
+  margin: 8px auto 24px;
+}
+.setup {
+  max-width: 600px;
+  padding: 30px 0 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+}
+.setup section {
+  width: 100%;
+}
+.setup h1 {
+  margin-bottom: 6px;
+}
+.steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+.steps span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--muted);
+}
+.steps b {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+.steps .current {
+  color: var(--link);
+}
+.steps .current b {
+  background: var(--hover);
+  color: white;
+}
+.setup form button[type='submit'] {
+  width: 100%;
+}
+.setup form + form button,
+.setup small + form button {
+  background: var(--surface);
+  color: var(--link);
+  border-color: var(--line);
+}
+.workspace aside {
+  gap: 24px;
+}
+.workspace .switch select,
+.drawer select {
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 570;
+  background: var(--bg);
+  padding: 10px;
+}
+.workspace.mini .switch {
+  display: none;
+}
+.workspace .content {
+  width: min(92%, 1050px);
+  margin: 38px auto;
+}
+.workspace .content h1 {
+  margin: 0;
+}
+.workspace header {
+  white-space: nowrap;
+}
+.workspace .pageTitle {
+  margin-bottom: 28px;
+}
+.workspace .panel {
+  padding: 24px;
+  min-width: 0;
+}
+.workspace .stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.workspace .stats h2 {
+  font-size: 25px;
+  margin-top: 8px;
+}
+.workspace .stats svg {
+  color: var(--link);
+}
+.workspace .overviewGrid {
+  display: grid;
+  grid-template-columns: 1.42fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.workspace .avatar,
+.spaceChoice .avatar {
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.workspace .projectLink {
+  text-align: left;
+  width: 100%;
+  margin-top: 14px;
+}
+.projectLink > svg:first-child {
+  color: var(--link);
+}
+.teamRow {
+  flex-wrap: wrap;
+}
+.teamRow .grow {
+  flex-basis: 175px;
+}
+.danger {
+  color: var(--danger);
+}
+.destructive .btn.primary {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+label.checkMember {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+.checkMember input {
+  width: 16px;
+  margin: 0;
+}
+.workspace section form {
+  max-width: 720px;
+}
+@media (max-width: 1030px) {
+  .workspace .overviewGrid {
+    grid-template-columns: 1fr;
+  }
+  .workspace .panel {
+    padding: 18px;
+  }
+}
+@media (max-width: 600px) {
+  .workspace .stats {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .stats .panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .workspace .stats h2 {
+    font-size: 19px;
+    margin: 0;
+  }
+  .steps span {
+    flex-direction: column;
+    font-size: 11px;
+  }
+  .spaceChoice {
+    gap: 8px;
+  }
+  .spaceDirectory .logo {
+    font-size: 18px;
+  }
+  .spaceDirectory .btn {
+    padding: 0 12px;
+  }
+  .spaceDirectory header {
+    height: 72px;
+  }
+  .spaceChoice.panel {
+    padding: 14px;
+  }
+  .workspace .content {
+    margin: 22px auto;
+  }
+  .workspace h1,
+  .setup h1 {
+    font-size: 25px;
+  }
+  .workspace header {
+    gap: 6px;
+  }
+  .spaceDirectory .spaceChoice h2 {
+    font-size: 15px;
+  }
+}

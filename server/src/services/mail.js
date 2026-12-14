@@ -26,4 +26,5 @@ export async function mail(to, subject, text) {
       await new Promise((r) => setTimeout(r, 500 * 2 ** i))
     }
   log.error('Email delivery failed')
+  return false
 }

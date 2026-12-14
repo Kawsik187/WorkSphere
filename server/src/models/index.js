@@ -9,7 +9,7 @@ function model(name, fields, indexes = [], tenant = true) {
   const schema = new mongoose.Schema(
     {
       _id: { type: String, default: () => randomUUID() },
-      ...(tenant ? { tenantId: required } : {}),
+      ...(tenant ? { tenantId: { ...required, immutable: true } } : {}),
       ...fields,
     },
     { timestamps: true, versionKey: false },
@@ -32,6 +32,7 @@ export const User = globalModel('User', {
   avatar: String,
   bio: String,
   globalRole: String,
+  workspaceIds: [String],
   isEmailVerified: Boolean,
   status: active,
   preferences: Object,
@@ -75,7 +76,7 @@ export const models = {
     'Membership',
     {
       userId: required,
-      role: { type: String, enum: ['Owner', 'Manager', 'Employee'] },
+      role: { type: String, required: true, enum: ['Owner', 'Manager', 'Employee'] },
       department: String,
       designation: String,
       skills: [String],
@@ -96,7 +97,7 @@ export const models = {
       expiresAt: Date,
       status: String,
     },
-    ['tokenHash', 'email'],
+    ['tokenHash', 'email status'],
   ),
   billing: model(
     'Subscription',

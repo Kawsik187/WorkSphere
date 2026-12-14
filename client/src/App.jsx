@@ -4,13 +4,14 @@ import { useAuth } from './context/Account'
 import { Status } from './components/ui'
 import Landing from './pages/Landing'
 const Auth = lazy(() => import('./features/auth/Auth'))
+const Workspace = lazy(() => import('./features/workspaces/Workspace'))
 const Account = lazy(() => import('./pages/Account'))
 const loading = (
   <div role="status" className="center animate-pulse">
     Opening WorkSphere…
   </div>
 )
-function Protected() {
+function Protected({ children }) {
   const { user, isPending, error, refetch } = useAuth()
   if (isPending) return loading
   if (error)
@@ -21,7 +22,7 @@ function Protected() {
         </button>
       </Status>
     )
-  return user ? <Account /> : <Navigate to="/login" replace />
+  return user ? children || <Account /> : <Navigate to="/login" replace />
 }
 class Boundary extends Component {
   static getDerivedStateFromError() {
@@ -54,6 +55,23 @@ export default function App() {
           <Route path="/app" element={<Protected />} />
           <Route path="/app/sessions" element={<Protected />} />
           <Route path="/app/security" element={<Protected />} />
+          {[
+            '/workspaces',
+            '/onboarding',
+            '/app/:slug/:section',
+            '/app/:slug/projects/:projectId',
+          ].map((path) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <Protected>
+                  <Workspace />
+                </Protected>
+              }
+            />
+          ))}
+          <Route path="/invite/:slug" element={<Workspace invitation />} />
           <Route path="/403" element={<Status title="403 · Access denied" />} />
           <Route path="*" element={<Status title="404 · Page not found" />} />
         </Routes>

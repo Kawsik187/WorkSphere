@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 @import './landing.css';
+.account .workspaceEntry {
+  display: flex;
+  flex-wrap: nowrap;
+}
 :root {
   --brand: #6366f1;
   --hover: #4f46e5;

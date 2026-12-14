@@ -1,6 +1,6 @@
 # WorkSphere architecture
 
-## Phase 1 runtime
+## Runtime
 
 A modular monolith keeps session checks and transactional account changes in one Express process. npm workspaces share a lockfile. Vite serves the React client locally and proxies API requests through the browser’s origin.
 
@@ -47,16 +47,42 @@ erDiagram
   USER ||--o{ SESSION : opens
   USER ||--o{ TOKEN : requests
   USER o|--o{ EVENT : generates
-  USER ||--o{ MEMBERSHIP : planned
-  TENANT ||--o{ MEMBERSHIP : planned
-  TENANT ||--o{ PROJECT : planned
-  PROJECT ||--o{ TASK : planned
+  USER ||--o{ MEMBERSHIP : contains
+  TENANT ||--o{ MEMBERSHIP : contains
+  TENANT ||--o{ PROJECT : contains
+  PROJECT ||--o{ TASK : contains
 ```
 
-## Phase boundaries
+## Workspace access
 
-The account layout implements profile, password and session management. The marketing preview is client-only sample state. It never writes tenant records. The current tenant schemas and repository are groundwork. No HTTP endpoint exposes tenant resources.
+The directory reads workspace IDs from the authenticated account. These IDs help with discovery. Every entry must still match an active tenant and an active membership. Creation, acceptance and removal maintain the directory within the same transaction as membership changes.
 
-Phase 2 will bind workspace selection to the URL, partition queries by user and slug and verify active membership before constructing scoped repositories. Project visibility must narrow derived data too. Use transactions for membership, quotas and graph mutations. Introduce sockets only after access policies have isolation tests. Emit after commit and refetch through authorized APIs.
+```mermaid
+flowchart TD
+  Request --> Session[Validate access, session, active user and verified email]
+  Session --> Tenant[Resolve active workspace by slug]
+  Tenant --> Member[Read active membership by tenant and user]
+  Member --> Policy[Check permissions for this role]
+  Policy --> Body[Validate strict request schema]
+  Body --> Read[Scoped repository and project visibility]
+  Body --> Write[Transaction and workspace revision increment]
+  Write --> Check[Recheck membership and permissions]
+  Check --> Persist[Scoped writes, counters and audit]
+  Persist --> Commit
+  Commit --> Mail[Send invitation after commit]
+```
 
-For later scheduling modules, use date-only calendar deadlines and UTC event instants. Normalize effort to hours. Deterministic rules should keep recommendations explainable and assignments manual.
+The route layer only accepts a workspace slug. Tenant identifiers come from the database. Repositories enforce tenantId for create, read, count, update, aggregation and deletion. The tenant key is immutable and mutation operators are restricted. Aggregations begin with a scoped match and support a limited set of stages. Cross-collection stages are excluded. Callers construct their own filters from validated inputs.
+
+Writes increment the workspace revision before reading mutable policies or checking quotas. Concurrent writes to the same workspace conflict and MongoDB retries transient transaction failures. This deliberately serializes writes per workspace. A verified recipient can join without prior membership using a matching single-use invitation. Acceptance still locks an active tenant, checks the hashed credential and email, and enforces capacity. Resends rotate the secret. Invitations expire after seven days.
+
+| Role | Implemented access |
+| --- | --- |
+| Employee | Workspace overview, team directory, own workspace profile, visible projects and starter tasks |
+| Manager | Employee permissions plus project creation and project access management |
+| Owner | Manager permissions plus invitations, roles, removal, settings, ownership transfer and soft deletion |
+| Platform administrator | No implicit workspace access |
+
+Private projects require explicit membership for every role. Workspace projects are visible to all active members. The frontend uses the permission list from the server. TanStack Query keys include account and tenant path, inactive workspace queries are discarded, and mutations invalidate the signed-in user's workspace data. Open pages poll every 30 seconds and refresh on focus. Revoked credentials cannot fetch new data after revocation commits. Socket events and distributed cache invalidation remain future work.
+
+Workspace settings store the next onboarding step. The initial project template creates real tasks and updates the setup step in the same transaction. The marketing preview is independent sample state. Full project and task editing belongs to Phase 3.

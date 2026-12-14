@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LogOut,
   Monitor,
+  Building2,
   UserRound,
   ShieldCheck,
   Mail,
@@ -71,6 +72,15 @@ function Profile() {
             Resend link
           </button>
         </section>
+      )}
+      {user.isEmailVerified && (
+        <Link className="notice workspaceEntry" to="/workspaces">
+          <Building2 />
+          <div>
+            <b>Workspaces</b>
+            <p>Create, open or resume setting up a workspace →</p>
+          </div>
+        </Link>
       )}
       <section className="panel">
         <div className="row">
@@ -240,6 +250,10 @@ export default function Account() {
     <>
       <Logo />
       <nav>
+        <NavLink title="Workspaces" to="/workspaces">
+          <Building2 />
+          <span>Workspaces</span>
+        </NavLink>
         {sections.map(([path, name, Icon]) => (
           <NavLink end key={name} to={path} title={name} onClick={() => toggle(false)}>
             <Icon />

@@ -1,4 +1,4 @@
-# Phase 1 security notes
+# WorkSphere security notes
 
 ## Boundaries and threats
 
@@ -10,7 +10,10 @@ Verification and recovery tokens use 32 random bytes. The database stores digest
 
 ## Limits and operational guidance
 
-- Account features are available before email verification. Tenant operations are absent. Future invitation acceptance must verify the authenticated email and tenant membership rules. Existing repository helpers have no isolation certification.
+- Workspace APIs require verification. Tenant resolution and server role checks are mandatory. Platform administrators have no implicit access. Unavailable workspaces return 404 and log rejected access without exposing outsider details to workspace members. See ARCHITECTURE.md for the policy matrix.
+- Invitation links contain a random 32-byte secret in the fragment. Only its digest is stored in the database. A verified matching account must explicitly accept. Removing a member also clears project membership and incomplete assignments. Ownership transfer and soft deletion require password confirmation. Transfer cancels pending invitations.
+- Workspace deletion reserves the slug and retains data. There is no automatic purge or self-service recovery. Private projects can become inaccessible if their last authorized member leaves. Review private project access before removing managers.
+- Server permissions apply on each request. Previously rendered content can remain on screen until the next refresh. No socket or external caching service is active.
 - Keep development MongoDB, local credential files and the plaintext mail directory private. Local MongoDB has no authentication. The demo seed is restricted to the default local URI and disabled in production.
 - SMTP is synchronous with limited retries and no durable queue. Delivery, shared rate limits, proxy trust, monitoring, backup, retention and incident response require validation before launch. Authentication events currently have no automatic purge.
 - No third-party sign-in or multifactor login is enabled. Registration reports existing email addresses. Do not claim regulatory compliance.
