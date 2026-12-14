@@ -1,0 +1,52 @@
+import { spec } from './docs/openapi.js'
+import express from 'express'
+import helmet from 'helmet'
+import mongoose from 'mongoose'
+import { z } from 'zod'
+import { router } from './routes/auth.js'
+import { env, log } from './config/index.js'
+import { ok, reject } from './utils/http.js'
+export const app = express()
+app.disable('x-powered-by')
+app.use(helmet())
+app.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  const origin = req.get('origin')
+  if (origin && origin !== env.CLIENT_URL) reject(403, 'Invalid origin.', 'ORIGIN')
+  if (
+    !['GET', 'HEAD'].includes(req.method) &&
+    (!origin || req.get('x-worksphere') !== '1' || !req.is('application/json'))
+  )
+    reject(403, 'Invalid request source.', 'CSRF')
+  next()
+})
+app.use(express.json({ limit: '32kb' }))
+app.get('/api/v1/openapi.json', (_req, res) => res.json(spec))
+app.get('/api/v1/health', (req, res) => ok(res, { status: 'up' }))
+app.get('/api/v1/ready', async (req, res) => {
+  if (mongoose.connection.readyState !== 1) reject(503, 'Database unavailable.')
+  await mongoose.connection.db.admin().ping()
+  ok(res, { status: 'ready' })
+})
+app.use('/api/v1/auth', router)
+app.use(() => reject(404, 'Page not found.', 'NOT_FOUND'))
+app.use((err, req, res, _next) => {
+  let { status = 500, message, errorCode = 'INTERNAL_ERROR' } = err
+  let fieldErrors
+  if (err instanceof z.ZodError) {
+    status = 400
+    message = 'Check the highlighted fields.'
+    fieldErrors = z.flattenError(err).fieldErrors
+    errorCode = 'VALIDATION'
+  } else if (err.code === 11000) {
+    status = 409
+    message = 'That email is already registered.'
+    errorCode = 'CONFLICT'
+  } else if (!err.errorCode) {
+    message = status >= 500 ? 'Service unavailable. Try again shortly.' : 'Invalid request.'
+    errorCode = status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST'
+  }
+  if (status >= 500) log.error({ status, type: err.name }, 'Request failed')
+  if (status === 403) log.warn({ errorCode }, 'Rejected request')
+  res.status(status).json({ success: false, message, errorCode, fieldErrors })
+})

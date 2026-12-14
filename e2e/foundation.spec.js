@@ -1,0 +1,107 @@
+import { test, expect } from '@playwright/test'
+import { readdir, readFile } from 'node:fs/promises'
+const email = process.env.WS_TEST_DB + '@example.org',
+  password = 'Only for browser tests!'
+async function link(type) {
+  for (const f of await readdir('.local/mail')) {
+    const content = await readFile('.local/mail/' + f, 'utf8')
+    if (content.startsWith(email + '\n') && content.includes(type + '#'))
+      return content.split('\n').at(-1)
+  }
+  throw Error('Mail missing')
+}
+async function login(page, pass = password) {
+  await page.goto('/login')
+  await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(pass)
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
+}
+const fits = async (page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+test('desktop and mobile landing, sample task edits, menus and protected route', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: 'docs/screenshots/home.png' })
+  await fits(page)
+  await page.getByRole('link', { name: 'Explore demo' }).click()
+  await page.getByRole('button', { name: 'Add task', exact: true }).click()
+  await page.getByLabel('Task title').fill('Publish case study')
+  await page.getByLabel('Status').selectOption({ label: 'Completed' })
+  await page.getByRole('button', { name: 'Save task' }).click()
+  await expect(page.getByText('Publish case study')).toBeVisible()
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'Filter' }).click()
+  await page.getByRole('button', { name: 'Hari', exact: true }).click()
+  await expect(page.getByText('Publish case study')).toHaveCount(0)
+  await page.goto('/')
+  for (const width of [320, 375, 768, 1024, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await fits(page)
+  }
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: 'docs/screenshots/mobile.png' })
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await page.getByRole('dialog').getByText('FAQ').click()
+  await expect(page).toHaveURL(/#faq/)
+  await page.goto('/app')
+  await expect(page).toHaveURL(/login$/)
+  await page.goto('/unknown')
+  await expect(page.getByText(/404/)).toBeVisible()
+})
+test('register, verify, persist theme, revoke another browser, reset and change password', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/register')
+  await page.getByLabel('Full name').fill('Priya Rao')
+  await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Show password' }).click()
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByText('Verify your email')).toBeVisible()
+  await page.goto(await link('verify-email'))
+  await page.getByRole('button', { name: 'Verify email' }).click()
+  await page.getByRole('link', { name: 'Open account' }).click()
+  await expect(page.getByText('Verified', { exact: true })).toBeVisible()
+  await page.getByLabel('Appearance').selectOption('dark')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.locator('html')).toHaveClass('dark')
+  await page.reload()
+  await expect(page.getByLabel('Appearance')).toHaveValue('dark')
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['appearance'])
+  const second = await browser.newPage()
+  await login(second)
+  await page.getByRole('link', { name: 'Sessions' }).click()
+  await page.getByRole('button', { name: 'Revoke' }).click()
+  await page.getByRole('button', { name: 'Confirm revocation' }).click()
+  await expect(page.getByText('Session revoked')).toBeVisible()
+  await second.reload()
+  await expect(second).toHaveURL(/login$/)
+  await second.close()
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await page.getByText('Forgot password?').click()
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible()
+  await page.getByLabel('Email address').fill(email)
+  await page.getByRole('button', { name: 'Send reset link' }).click()
+  await expect(page.getByText(/check your inbox/)).toBeVisible()
+  await page.goto(await link('reset-password'))
+  await page.getByLabel('Password', { exact: true }).fill(password + '2')
+  await page.getByRole('button', { name: 'Reset password' }).click()
+  await expect(page.getByText(/Password updated/)).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await login(page, password + '2')
+  await fits(page)
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await page.getByRole('dialog').getByText('Security').click()
+  await page.getByLabel('Current password').fill(password + '2')
+  await page.getByLabel('New password').fill(password + '3')
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await expect(page).toHaveURL(/login$/)
+  await login(page, password + '3')
+})
