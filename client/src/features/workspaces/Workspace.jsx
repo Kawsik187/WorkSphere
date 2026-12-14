@@ -13,14 +13,20 @@ import {
   Building2,
   LockKeyhole,
   CheckSquare,
+  Columns3,
+  CalendarDays,
   LogOut,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Logo, Modal, Status } from '../../components/ui'
 import { useAuth } from '../../context/Account'
 import { Space, useData, useSpace, useWrite, Pending, Action, pathTo } from './context'
-import { Setup, Settings, Directory, Gate, ProjectList, ProjectForm, Invite } from './Forms'
+import { Setup, Settings, Directory, Gate, ProjectList, Invite } from './Forms'
 import Team from './Team'
+import { Project, Projects } from '../projects/Projects'
+import { WorkProvider } from '../tasks/work'
+import { Tools, Calendar } from '../tasks/Discovery'
+import { MyTasks, Kanban } from '../tasks/Board'
 import './workspace.css'
 
 function Overview() {
@@ -70,58 +76,6 @@ function Overview() {
         </section>
       </div>
     </>
-  )
-}
-function Project({ id }) {
-  const { base, projects, can, people } = useSpace()
-  const project = projects.find((p) => p._id === id)
-  const tasks = useData(base + '/projects/' + id + '/tasks', !!project)
-  const [edit, set] = useState(false)
-  if (!project) return <Unavailable />
-  return (
-    <section className="panel">
-      <div className="spread">
-        <h2>{project.name}</h2>
-        {can('projects.manage') && (
-          <button className="btn" onClick={() => set(true)}>
-            Manage access
-          </button>
-        )}
-      </div>
-      <p className="muted">
-        {project.visibility} · {project.tags[0]}
-      </p>
-      <h3 className="mt-6">Project team</h3>
-      <p>
-        {people
-          .filter((p) => project.memberIds.includes(p.userId))
-          .map((p) => p.name)
-          .join(', ') || 'No assigned members'}
-      </p>
-      <h3 className="mt-6">Tasks</h3>
-      {tasks.error || !tasks.data ? (
-        <Pending query={tasks} />
-      ) : tasks.data.length ? (
-        tasks.data.map((t) => (
-          <div key={t._id} className="spaceChoice">
-            <CheckSquare />
-            <span className="grow">{t.title}</span>
-            <small>{t.status}</small>
-          </div>
-        ))
-      ) : (
-        <p className="muted">No tasks in this project.</p>
-      )}
-      {edit && (
-        <Modal
-          title="Project access"
-          description="Choose who can view this project and its tasks."
-          close={() => set(false)}
-        >
-          <ProjectForm project={project} done={() => set(false)} />
-        </Modal>
-      )}
-    </section>
   )
 }
 function Profile() {
@@ -219,7 +173,10 @@ function Shell({ list, section, projectId }) {
     [invite, setInvite] = useState(false)
   const links = [
     ['dashboard', 'Overview', LayoutDashboard, Overview],
-    ['projects', 'Projects', FolderKanban, ProjectList],
+    ['tasks', 'My Tasks', CheckSquare, MyTasks],
+    ['projects', 'Projects', FolderKanban, Projects],
+    ['board', 'Kanban Board', Columns3, Kanban],
+    ['calendar', 'Calendar', CalendarDays, Calendar],
     ['team', 'Team', Users, Team],
     ['profile', 'My profile', UserRound, Profile],
   ]
@@ -307,7 +264,8 @@ function Shell({ list, section, projectId }) {
             {space.name}
           </Link>
           <span>/</span>
-          {label}
+          <span className="crumb">{label}</span>
+          <Tools />
           <Link to="/app" className="avatar ml-auto" aria-label="My account" title="My account">
             {user.name[0]}
           </Link>
@@ -379,7 +337,9 @@ export default function Workspace({ invitation }) {
         base,
       }}
     >
-      <Shell list={list.data} section={section || 'projects'} projectId={projectId} />
+      <WorkProvider>
+        <Shell list={list.data} section={section || 'projects'} projectId={projectId} />
+      </WorkProvider>
     </Space.Provider>
   )
 }

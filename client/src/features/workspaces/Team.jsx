@@ -1,3 +1,5 @@
+import { useWork } from '../tasks/work'
+import { useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Modal } from '../../components/ui'
@@ -5,6 +7,18 @@ import { Action, useSpace, useWrite } from './context'
 export default function Team() {
   const { people, projects, base, can, pending = [] } = useSpace(),
     write = useWrite()
+  const { tasks, open, project } = useWork()
+  const [params] = useSearchParams()
+  const [profile, view] = useState(params.get('member'))
+  const selected = people.find((p) => p._id === profile)
+  const assigned = (person) =>
+    tasks.filter(
+      (t) =>
+        t.assigneeId === person.userId &&
+        t.status !== 'Completed' &&
+        project(t.projectId)?.status !== 'Archived',
+    )
+  const [department, selectDepartment] = useState('')
   const [search, setSearch] = useState(''),
     [role, setRole] = useState(''),
     [dialog, show] = useState(null)
@@ -12,6 +26,7 @@ export default function Team() {
   const results = people.filter(
     (p) =>
       (!role || role === p.role) &&
+      (!department || p.department === department) &&
       [p.name, p.department, p.designation, ...p.skills]
         .join(' ')
         .toLowerCase()
@@ -56,16 +71,29 @@ export default function Team() {
             </select>
           </label>
         </div>
+        <label className="block mt-3">
+          Department
+          <select value={department} onChange={(e) => selectDepartment(e.target.value)}>
+            <option value="">All departments</option>
+            {[...new Set(people.map((p) => p.department).filter(Boolean))].map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </select>
+        </label>
         {!results.length && <p className="mt-6">No matching members.</p>}
         {results.map((p) => (
           <div className="spaceChoice teamRow" key={p._id}>
             <span className="avatar">{p.name?.[0]}</span>
             <div className="grow min-w-0">
-              <b>{p.name}</b> <span className="role">{p.role}</span>
+              <button className="accent" onClick={() => view(p._id)}>
+                {p.name}
+              </button>{' '}
+              <span className="role">{p.role}</span>
               <small>{[p.email, p.department, p.designation].filter(Boolean).join(' · ')}</small>
               <small>
                 {p.weeklyCapacityHours} h/week ·{' '}
-                {projects.filter((t) => t.memberIds.includes(p.userId)).length} visible projects
+                {projects.filter((t) => t.memberIds.includes(p.userId)).length} visible projects ·{' '}
+                {assigned(p).length} open tasks
               </small>
               {p.skills.length > 0 && <small>{p.skills.join(', ')}</small>}
             </div>
@@ -108,6 +136,45 @@ export default function Team() {
             </div>
           ))}
         </section>
+      )}
+      {selected && (
+        <Modal
+          title={selected.name}
+          description={selected.role + ' · ' + selected.status}
+          close={() => view(null)}
+        >
+          <p>{[selected.designation, selected.department].filter(Boolean).join(' · ')}</p>
+          <p>{selected.skills.join(', ') || 'No skills listed'}</p>
+          <p>
+            {selected.weeklyCapacityHours} hours/week · {selected.relevantExperience ?? '—'} years
+            of experience
+          </p>
+          <h3 className="mt-5">Visible open work</h3>
+          <small>
+            {assigned(selected).reduce(
+              (sum, t) => sum + (t.remainingHours ?? t.estimatedHours ?? 0),
+              0,
+            )}{' '}
+            known hours ·{' '}
+            {
+              assigned(selected).filter((t) => t.estimatedHours == null && t.remainingHours == null)
+                .length
+            }{' '}
+            missing estimates
+          </small>
+          {assigned(selected).map((t) => (
+            <button
+              className="linkedTask"
+              key={t._id}
+              onClick={() => {
+                view(null)
+                open(t._id)
+              }}
+            >
+              {t.title} · {t.dueDate || 'Unscheduled'}
+            </button>
+          ))}
+        </Modal>
       )}
       {dialog && (
         <Modal

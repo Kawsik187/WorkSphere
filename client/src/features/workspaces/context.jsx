@@ -5,11 +5,21 @@ import { api } from '../../services/api'
 import { Submit, ErrorMessage } from '../../components/ui'
 export const Space = createContext(null)
 export const useSpace = () => useContext(Space)
+async function read(path) {
+  const rows = await api('tenants' + path)
+  if (!path.endsWith('/tasks')) return rows
+  let page = rows
+  while (page.length === 500) {
+    page = await api('tenants' + path + '?after=' + page.at(-1).taskNumber)
+    rows.push(...page)
+  }
+  return rows
+}
 export function useData(path, enabled = true) {
   const { user } = useAuth()
   return useQuery({
     queryKey: ['workspace', user?._id, path],
-    queryFn: () => api('tenants' + path),
+    queryFn: () => read(path),
     enabled: !!user?.isEmailVerified && enabled,
     retry: false,
     gcTime: 0,
@@ -22,7 +32,16 @@ export function useWrite() {
   const client = useQueryClient()
   return async (path, body = {}, method = 'POST') => {
     const result = await api('tenants' + path, body, method)
-    await client.invalidateQueries({ queryKey: ['workspace', user._id] })
+    const prefix = path.split('/')[1]
+    const taskChange = /^\/[^/]+\/(tasks|mentions)(\/|$)/.test(path)
+    await client.invalidateQueries({
+      queryKey: ['workspace', user._id],
+      predicate: (q) =>
+        !taskChange ||
+        ['/tasks', '/mentions', '/projects/', '/calendar', '/search'].some((s) =>
+          q.queryKey[2]?.startsWith('/' + prefix + s),
+        ),
+    })
     return result
   }
 }

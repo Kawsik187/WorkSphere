@@ -1,3 +1,4 @@
+import { delivery, projectFields } from './delivery.js'
 import { z } from 'zod'
 export const slug = z
   .string()
@@ -32,6 +33,7 @@ const settings = {
   description: z.string().trim().max(500),
 }
 export const input = {
+  ...delivery,
   create: z.strictObject(settings).partial().extend({ name, slug }),
   settings: z
     .strictObject(settings)
@@ -53,6 +55,7 @@ export const input = {
     .partial()
     .refine((x) => Object.keys(x).length > 0),
   project: z.strictObject({
+    ...projectFields,
     name,
     description: z.string().trim().max(500).optional(),
     visibility: z.enum(['Workspace', 'Private']).default('Workspace'),

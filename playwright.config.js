@@ -11,6 +11,7 @@ const env = {
   NODE_ENV: 'development',
   CLIENT_URL: baseURL,
   PORT: '4101',
+  UPLOAD_DIRECTORY: '.local/' + db,
   SMTP_HOST: '',
   MONGODB_URI: 'mongodb://127.0.0.1:27081/' + db + '?replicaSet=rs0',
 }

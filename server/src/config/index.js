@@ -20,6 +20,7 @@ const parsed = z
     JWT_REFRESH_SECRET: prod ? key : key.default(random),
     ACCESS_TOKEN_EXPIRY: z.string().default('15m'),
     REFRESH_TOKEN_EXPIRY: z.string().default('14d'),
+    MAX_TENANT_STORAGE: z.coerce.number().positive().default(104857600),
     MAX_UPLOAD_SIZE: z.coerce.number().positive().default(5242880),
     UPLOAD_DIRECTORY: z.string().default('.local/uploads'),
     STORAGE_DRIVER: z.literal('local').default('local'),

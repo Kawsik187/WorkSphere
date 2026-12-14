@@ -1,4 +1,5 @@
 let access, flight, owner
+export const accessToken = () => access
 export function setAccess(value, userId) {
   access = value
   owner = userId
@@ -8,11 +9,13 @@ async function send(path, body, method) {
     method: method || (body ? 'POST' : 'GET'),
     headers: {
       'X-WorkSphere': '1',
-      'Content-Type': 'application/json',
+      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(access ? { Authorization: 'Bearer ' + access } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   })
+  if (response.ok && response.headers.get('content-disposition')?.includes('attachment'))
+    return response.blob()
   const result = await response
     .json()
     .catch(() => ({ message: 'Service unavailable. Please retry.' }))

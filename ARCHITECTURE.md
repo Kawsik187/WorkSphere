@@ -78,11 +78,42 @@ Writes increment the workspace revision before reading mutable policies or check
 
 | Role | Implemented access |
 | --- | --- |
-| Employee | Workspace overview, team directory, own workspace profile, visible projects and starter tasks |
-| Manager | Employee permissions plus project creation and project access management |
+| Employee | Workspace overview, team directory, own workspace profile, visible projects, assigned status and hours, comments and attachments |
+| Manager | Employee permissions plus project and task management, team assignment and project reports |
 | Owner | Manager permissions plus invitations, roles, removal, settings, ownership transfer and soft deletion |
 | Platform administrator | No implicit workspace access |
 
-Private projects require explicit membership for every role. Workspace projects are visible to all active members. The frontend uses the permission list from the server. TanStack Query keys include account and tenant path, inactive workspace queries are discarded, and mutations invalidate the signed-in user's workspace data. Open pages poll every 30 seconds and refresh on focus. Revoked credentials cannot fetch new data after revocation commits. Socket events and distributed cache invalidation remain future work.
+Private projects require explicit membership for every role. Workspace projects are visible to all active members. The frontend uses the permission list from the server. TanStack Query keys include account and tenant path, inactive workspace queries are discarded, and mutations invalidate the signed-in user's workspace data. Open pages also poll every 30 seconds and refresh on focus. Revoked credentials cannot fetch new data after revocation commits. Distributed cache invalidation remains future work.
 
-Workspace settings store the next onboarding step. The initial project template creates real tasks and updates the setup step in the same transaction. The marketing preview is independent sample state. Full project and task editing belongs to Phase 3.
+Workspace settings store the next onboarding step. The initial project template creates real tasks and updates the setup step in the same transaction. The marketing preview is independent sample state. Project and task edits use the same transactional permission checks.
+
+## Project delivery
+
+The workspace slug and authenticated account identify the scope. A task's stored projectId is checked against visible projects before single-record operations. Lists, search, calendar, notifications and progress reports restrict their inputs before processing results. A task number is unique within one workspace. The client reads tasks in 500-row cursor pages, then filters and sorts locally. The current implementation favors small teams. It does not virtualize the full list.
+
+Task edits, moves and deletes require the current version. The workspace revision serializes graph and quota changes, and each task write checks its expected version. Links must stay inside one project. The graph traversal follows both parents and dependencies to reject cycles. Board positions are ordered within a project and status. Inserting between two cards uses a midpoint and rebalances when precision runs out. Reordering does not change the completion timestamp. Completion percentage counts tasks equally and hour totals are separate.
+
+```mermaid
+sequenceDiagram
+  participant Editor
+  participant API
+  participant MongoDB
+  participant Socket
+  participant Viewer
+  Editor->>API: PATCH move with version and optional beforeId
+  API->>MongoDB: Check membership, project, version and destination
+  alt Conflict
+    API-->>Editor: 409 and reload
+  else Commit
+    MongoDB-->>API: Saved task, version and activity
+    API-->>Editor: Updated task
+    API->>Socket: Invalidate after commit
+    Socket->>MongoDB: Recheck session, membership and project
+    Socket-->>Viewer: Event name only
+    Viewer->>API: Refetch authorized data
+  end
+```
+
+The server assigns authenticated sockets to tenant rooms and checks access per recipient. Project-specific notifications carry no record payload. Access changes trigger a general workspace refresh to clear formerly visible records. Membership removal disconnects the affected clients. Reconnects refresh server state. Socket.IO currently runs in one process. Multiple replicas require shared storage, a Redis adapter and shared throttling.
+
+The file adapter stages validated bytes at a random private path. A transaction rechecks project access, aggregate storage usage and task state before committing metadata. Failed transactions discard the staged file. Deletion commits metadata removal before unlinking. Operators must reconcile orphaned files after an unclean stop.

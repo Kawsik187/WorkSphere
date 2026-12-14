@@ -16,7 +16,14 @@ app.use((req, res, next) => {
   if (origin && origin !== env.CLIENT_URL) reject(403, 'Invalid origin.', 'ORIGIN')
   if (
     !['GET', 'HEAD'].includes(req.method) &&
-    (!origin || req.get('x-worksphere') !== '1' || !req.is('application/json'))
+    (!origin ||
+      req.get('x-worksphere') !== '1' ||
+      (!req.is('application/json') &&
+        !(
+          req.method === 'POST' &&
+          /^\/api\/v1\/tenants\/[a-z0-9-]+\/tasks\/[a-f0-9-]+\/attachments$/.test(req.path) &&
+          req.is('multipart/form-data')
+        )))
   )
     reject(403, 'Invalid request source.', 'CSRF')
   next()

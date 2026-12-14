@@ -26,10 +26,22 @@ Verified 14 December 2026. ESLint, production build, 23 Vitest tests and 3 Playw
 
 The Chrome journey used two browser contexts for owner and employee, reloaded onboarding, created and switched between organizations, verified starter tasks, joined by email, changed a role and confirmed removal. Ran the seed twice and checked Hari's distinct roles via the API against the existing local database. SMTP, external deployment, Socket.IO, Redis, exports and attachment isolation were outside this verification.
 
-## Remaining phases
+## Phase 3 · Project management and collaboration
 
-- [ ] 3. Extend team and project management, implement full task editing, board, files, calendar and search. Test lifecycle and conflicts.
+- [x] Project lifecycle, task graph, assignment, version checks and persistent ordering.
+- [x] Comments, mentions, activity, protected attachments, search and calendar.
+- [x] Role-aware project views, task drawer, Kanban and employee pages.
+- [x] Live synchronization, isolation and browser regression tests.
+- [x] Review desktop and mobile, document results and limitations.
+
+Verified 15 December 2026 with the existing development replica set and isolated test databases. ESLint and production Vite build passed. Vitest passed 33 tests across five files. Backend V8 coverage excluding server.js measured 92.63% statements, 83.78% branches, 94.11% functions and 95.49% lines. Four Playwright journeys passed in Chrome, including previous account and tenancy flows.
+
+The delivery journey created a project, milestone and six assigned tasks. It verified cross-column and same-column dragging with reloads, keyboard reordering, live employee status updates, stale draft protection, mentions, file transfer, search and calendar resizing. The API tests cover access restrictions, cross-tenant and private data, file signature and quota rejection, revoked socket membership, optimistic concurrency, cycle prevention, progress, ordering and archive restoration. Ran the seed twice and verified eight tasks and all five statuses in each demo organization.
+
+Development uses a single Socket.IO server and private local storage. File signatures do not replace malware scanning. No cloud deployment, distributed coordination or large-workspace load test was run. Task queries use 500-row cursor batches, the calendar returns at most 5,000 tasks in a 62-day interval, project activity shows 100 recent entries, and discussions show 200 recent comments. Extend pagination and virtualization before large-scale deployment.
+
+## Remaining phases
 - [ ] 4. Aggregate authorized metrics, trends and progress.
 - [ ] 5. Test scoring and workload, integrate rules, alerts and background jobs.
-- [ ] 6. Add realtime updates, plans, billing, administration, security center and full demo fixtures.
+- [ ] 6. Extend live collaboration for distributed services and notifications. Add plans, billing, administration, security center and full demo fixtures.
 - [ ] 7. Expand coverage, accessibility and load checks. Add container orchestration, CI and deployment verification.

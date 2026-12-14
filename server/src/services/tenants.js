@@ -49,7 +49,9 @@ export async function mutate(ctx, permission, fn) {
     const current = await resolve(ctx.user, ctx.tenant.slug, true)
     if (!current || current.tenant._id !== ctx.tenant._id) missing()
     requirePermission(current.member, permission)
-    return fn(current)
+    const result = await fn(current)
+    ctx.event = current.event
+    return result
   })
 }
 export async function list(user) {

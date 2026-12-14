@@ -204,13 +204,121 @@ for (const [method, path, title, key, result] of [
   ],
 ])
   route(method, '/tenants' + path, title, 'bearer', key && input[key], result)
+const task = object({
+  ...z.toJSONSchema(input.newTask, { io: 'input' }).properties,
+  _id: string,
+  taskNumber: { type: 'integer' },
+  version: { type: 'integer' },
+  position: { type: 'number' },
+  completedAt: string,
+})
+const file = object({
+  _id: string,
+  originalName: string,
+  mimeType: string,
+  size: { type: 'integer' },
+})
+const comment = object({ _id: string, authorId: string, content: string, mentions: array(string) })
+const base = '/tenants/{slug}'
+for (const [method, path, title, key, data] of [
+  ['patch', '/projects/{id}', 'Manager · Edit, archive or restore project', 'editProject', project],
+  [
+    'get',
+    '/projects/{id}/reports',
+    'Manager · Project completion and hours',
+    null,
+    object({ total: { type: 'integer' }, done: { type: 'integer' }, counts: array(object({})) }),
+  ],
+  [
+    'get',
+    '/projects/{id}/activity',
+    'Project activity',
+    null,
+    array(object({ summary: string, action: string, userId: string })),
+  ],
+  ['post', '/projects/{id}/tasks', 'Manager · Create project task', 'projectTask', task],
+  ['get', '/projects/{id}/tasks', 'Project tasks', null, array(task)],
+  ['get', '/tasks', 'Visible tasks ordered by task number', null, array(task)],
+  ['post', '/tasks', 'Manager · Create task', 'newTask', task],
+  ['get', '/tasks/{id}', 'Read task', null, task],
+  ['patch', '/tasks/{id}', 'Manager or assignee · Update task with version', 'editTask', task],
+  ['patch', '/tasks/{id}/move', 'Manager or assignee · Insert before task or append', 'move', task],
+  ['delete', '/tasks/{id}', 'Manager · Delete unlinked task', 'deleteTask'],
+  ['get', '/tasks/{id}/comments', 'Latest 200 comments', null, array(comment)],
+  ['post', '/tasks/{id}/comments', 'Post comment and notify mentions', 'comment', comment],
+  ['get', '/tasks/{id}/attachments', 'List files', null, array(file)],
+  ['post', '/tasks/{id}/attachments', 'Upload protected file', null, file],
+  ['get', '/tasks/{id}/attachments/{fileId}', 'Download protected file'],
+  ['delete', '/tasks/{id}/attachments/{fileId}', 'Uploader or manager · Remove file', 'empty'],
+  [
+    'get',
+    '/calendar',
+    'Calendar events',
+    null,
+    array(object({ date: string, type: string, projectId: string, name: string })),
+  ],
+  [
+    'get',
+    '/search',
+    'Search authorized tasks, projects and members',
+    null,
+    object({
+      results: array(object({ type: string, id: string, name: string })),
+      more: { type: 'boolean' },
+    }),
+  ],
+  [
+    'get',
+    '/mentions',
+    'Personal mentions',
+    null,
+    array(object({ title: string, resourceId: string, isRead: { type: 'boolean' } })),
+  ],
+  ['patch', '/mentions/{id}', 'Mark own mention as read', 'empty'],
+]) {
+  route(method, base + path, title, 'bearer', key && input[key], data)
+  const op = paths[base + path][method]
+  if (path.includes('{fileId}'))
+    op.parameters.push({
+      in: 'path',
+      name: 'fileId',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    })
+  if (method === 'get') {
+    const query = path.endsWith('/tasks')
+      ? input.page
+      : path === '/search'
+        ? input.search
+        : path === '/calendar'
+          ? input.calendar
+          : null
+    if (query) {
+      const schema = z.toJSONSchema(query, { io: 'input' })
+      for (const [name, property] of Object.entries(schema.properties))
+        op.parameters.push({
+          in: 'query',
+          name,
+          schema: property,
+          required: schema.required?.includes(name) || false,
+        })
+    }
+  }
+}
+const binary = { type: 'string', format: 'binary' }
+paths[base + '/tasks/{id}/attachments'].post.requestBody.content = {
+  'multipart/form-data': { schema: { ...object({ file: binary }), required: ['file'] } },
+}
+paths[base + '/tasks/{id}/attachments/{fileId}'].get.responses[200].content = {
+  'application/octet-stream': { schema: binary },
+}
 export const spec = {
   openapi: '3.1.0',
   info: {
     title: 'WorkSphere',
     version: '1.0.0',
     description:
-      'Use the same origin as CLIENT_URL. Send JSON on every write, including an empty object for parameterless actions. Passwords require 10 characters and at most 72 UTF-8 bytes.',
+      'Use the same origin as CLIENT_URL. Send JSON on writes except multipart file uploads, including an empty object for parameterless actions. Passwords require 10 characters and at most 72 UTF-8 bytes.',
   },
   servers: [{ url: '/api/v1' }],
   components: {
