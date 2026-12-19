@@ -1,6 +1,15 @@
+import * as notices from '../services/notifications.js'
+import * as security from '../services/audit.js'
+import * as billing from '../services/billing.js'
+import { feature, usage } from '../services/entitlements.js'
+import { plans } from '../config/index.js'
+import { risks } from '../services/risk.js'
+import * as intelligence from '../services/intelligence.js'
 import * as tasks from '../services/tasks.js'
+import * as rules from '../services/automations.js'
 import { fileRoutes } from './files.js'
 import { attachments } from '../services/storage.js'
+import * as reports from '../services/analytics.js'
 import * as discovery from '../services/discovery.js'
 import { notify } from '../sockets/live.js'
 import { Router } from 'express'
@@ -22,7 +31,14 @@ router.use((req, res, next) => {
   if (!req.auth.user.isEmailVerified) reject(403, 'Verify your email first.', 'VERIFY_EMAIL')
   if (req.method === 'GET' && /^\/[^/]+\/(tasks|projects\/[^/]+\/tasks)\/?$/.test(req.path))
     req.paging = input.page.parse(req.query)
-  else if (req.method === 'GET' && /^\/[^/]+\/(calendar|search)\/?$/.test(req.path))
+  else if (req.method === 'GET' && /^\/[^/]+\/audit-logs(\.csv)?\/?$/.test(req.path))
+    req.filters = security.filters.parse(req.query)
+  else if (
+    req.method === 'GET' &&
+    /^\/[^/]+\/(calendar|search|notifications|workload|dashboard|analytics|analytics\.csv)\/?$/.test(
+      req.path,
+    )
+  )
     req.filters = input[req.path.split('/')[2]].parse(req.query)
   else input.empty.parse(req.query)
   next()
@@ -55,10 +71,18 @@ router.use(
   throttle(900, (r) => r.workspace.tenant._id),
   scoped,
 )
+const gates = {
+  '/analytics': 'Advanced analytics',
+  '/workload': 'Workload',
+  '/risks': 'Risk detection',
+  '/projects/:id/risk': 'Risk detection',
+  '/tasks/:id/recommendations': 'Recommendations',
+}
 function endpoint(method, path, permission, body, handle) {
   scoped[method](path, async (req, res) => {
     const ctx = req.workspace
     requirePermission(ctx.member, permission)
+    if (gates[path]) await feature(ctx.db, gates[path])
     const data = body ? input[body].parse(req.body) : undefined
     const id = req.params.id && input.id.parse(req.params.id)
     if (body === 'transfer' || body === 'close') await members.reauthenticate(ctx, data.password)
@@ -85,6 +109,60 @@ function endpoint(method, path, permission, body, handle) {
   })
 }
 fileRoutes(scoped)
+endpoint('get', '/security/overview', 'audit.read', null, security.overview)
+endpoint('get', '/audit-logs', 'audit.read', null, security.logs)
+endpoint('get', '/audit-logs/:id', 'audit.read', null, security.logs)
+scoped.get('/audit-logs.csv', security.exportLog)
+endpoint('get', '/billing/plans', 'billing.manage', null, () => plans)
+endpoint('get', '/billing/usage', 'billing.manage', null, (ctx) => usage(ctx.db))
+endpoint('get', '/billing', 'billing.manage', null, billing.summary)
+endpoint('post', '/billing/simulate', 'billing.manage', 'simulate', billing.simulate)
+for (const action of ['checkout', 'portal']) {
+  scoped.post(
+    '/billing/' + action,
+    throttle(10, (r) => r.auth.user._id),
+    async (req, res) => {
+      const ctx = req.workspace
+      requirePermission(ctx.member, 'billing.manage')
+      const { plan } = input[action === 'checkout' ? 'checkout' : 'empty'].parse(req.body)
+      ok(res, await billing.session(ctx, plan))
+    },
+  )
+}
+endpoint('get', '/automations', 'automations.manage', null, rules.list)
+endpoint('post', '/automations', 'automations.manage', 'automation', rules.save)
+endpoint('patch', '/automations/:id', 'automations.manage', 'automation', rules.save)
+endpoint('patch', '/automations/:id/enabled', 'automations.manage', 'enabled', rules.save)
+endpoint('delete', '/automations/:id', 'automations.manage', 'empty', rules.remove)
+endpoint('get', '/notifications', 'workspace.read', null, notices.inbox)
+endpoint('patch', '/notifications/read-all', 'workspace.read', 'empty', notices.mark)
+endpoint('patch', '/notifications/:id/read', 'workspace.read', 'empty', notices.mark)
+endpoint('get', '/notifications/preferences', 'workspace.read', null, notices.settings)
+endpoint('patch', '/notifications/preferences', 'profile.edit', 'preferences', notices.preferences)
+endpoint('get', '/risks', 'risks.read', null, risks)
+endpoint('get', '/projects/:id/risk', 'risks.read', null, risks)
+endpoint('get', '/workload', 'workload.self', null, intelligence.workload)
+endpoint('get', '/tasks/:id/recommendations', 'recommendations.read', null, intelligence.recommend)
+scoped.post('/recommendations', async (req, res) => {
+  const ctx = req.workspace
+  requirePermission(ctx.member, 'recommendations.read')
+  await feature(ctx.db, 'Recommendations')
+  const draft = input.recommendation.parse(req.body)
+  ok(res, await intelligence.recommend(ctx, draft.taskId, draft))
+})
+endpoint('get', '/dashboard', 'workspace.read', null, reports.dashboard)
+endpoint('get', '/analytics', 'analytics.read', null, reports.analytics)
+scoped.get('/analytics.csv', async (req, res) => {
+  const ctx = req.workspace
+  requirePermission(ctx.member, 'analytics.read')
+  await feature(ctx.db, 'Advanced analytics')
+  const data = await reports.analytics(ctx, null, req.filters)
+  await work.audit(ctx, 'report.exported', 'workspace', ctx.tenant._id, req.filters)
+  res
+    .attachment('analytics-' + data.from + '-' + data.to + '.csv')
+    .type('text/csv')
+    .send(reports.csv(data))
+})
 endpoint('get', '/tasks/:id/attachments', 'projects.read', null, attachments)
 endpoint('get', '/calendar', 'projects.read', null, discovery.calendar)
 endpoint('get', '/search', 'projects.read', null, discovery.search)

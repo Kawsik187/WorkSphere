@@ -26,12 +26,11 @@ import { useSpace } from '../workspaces/context'
 import { useWork, Avatar, Priority, priorities, statuses, order } from './work'
 const icons = [CircleDashed, Circle, Clock, Eye, CheckCircle2]
 function Card({ item: t }) {
-  const { tasks, open, today } = useWork()
-  const children = tasks.filter((x) => x.parentTaskId === t._id)
+  const { childCounts, open, today } = useWork()
   return (
     <button className="taskBody" onClick={() => open(t._id)}>
       <span className="spread">
-        <span className="muted">#{t.taskNumber}</span>
+        <span className="taskId">#{t.taskNumber}</span>
         <Priority value={t.priority} />
       </span>
       <strong>{t.title}</strong>
@@ -44,7 +43,9 @@ function Card({ item: t }) {
       )}
       {t.dueDate && (
         <span
-          className={'row ' + (t.dueDate < today && t.status !== 'Completed' ? 'danger' : 'muted')}
+          className={
+            'row font-mono ' + (t.dueDate < today && t.status !== 'Completed' ? 'danger' : 'muted')
+          }
         >
           <CalendarDays />
           {t.dueDate}
@@ -55,7 +56,7 @@ function Card({ item: t }) {
         <Avatar id={t.assigneeId} />
         <span className="grow" />
         <ListTree />
-        {children.length}
+        {childCounts.get(t._id) || 0}
         <MessageSquare />
         {t.commentCount || 0}
       </span>
@@ -152,7 +153,8 @@ function Board({ rows, parent }) {
     if (target?._id === active._id) return
     const status = target?.status || over.data.current.status
     const column = rows.filter((t) => t.status === status && t._id !== active._id).sort(order)
-    let index = target ? column.indexOf(target) : column.length
+    let index = target ? column.findIndex((t) => t._id === target._id) : column.length
+    if (index < 0) return
     if (target && active.status === status && active.position < target.position) index++
     const next = column[index],
       previous = column[index - 1]
@@ -175,7 +177,7 @@ function Board({ rows, parent }) {
       onDragCancel={() => set(null)}
       onDragEnd={end}
     >
-      <div className="taskBoard">
+      <div className="taskBoard" role="region" aria-label="Task board" tabIndex={0}>
         {statuses.map((s) => (
           <Lane
             key={s}
@@ -237,18 +239,21 @@ export function Tasks({ parent, board = false, mine = false }) {
   const active = projects.filter((p) => p.status !== 'Archived')
   const [selected, choose] = useState('')
   const current = parent || active.find((p) => p._id === selected) || (board ? active[0] : null)
+  const ids = new Set(active.map((p) => p._id))
+  const term = q.trim().toLowerCase()
   const rows = tasks
     .filter(
       (t) =>
-        (current ? t.projectId === current._id : active.some((p) => p._id === t.projectId)) &&
+        (current ? t.projectId === current._id : ids.has(t.projectId)) &&
         (!mine || t.assigneeId === space.member.userId) &&
         (!assignee || (t.assigneeId || 'none') === assignee) &&
         (!priority || priority === t.priority) &&
         (!status || status === t.status) &&
-        [t.title, '#' + t.taskNumber, t.description, ...t.tags]
-          .join(' ')
-          .toLowerCase()
-          .includes(q.toLowerCase()),
+        (!term ||
+          [t.title, '#' + t.taskNumber, t.description, ...t.tags]
+            .join(' ')
+            .toLowerCase()
+            .includes(term)),
     )
     .sort((a, b) =>
       sort === 'Priority'

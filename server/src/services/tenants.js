@@ -1,8 +1,9 @@
-import { Tenant, User, Event, transaction } from '../models/index.js'
+import { Tenant, User, Event, transaction, models } from '../models/index.js'
 import { repository } from '../repositories/index.js'
 import { reject } from '../utils/http.js'
 import { permissions, requirePermission } from '../policies/access.js'
-import { plans } from '../config/index.js'
+import { capacity, entitlement, feature } from './entitlements.js'
+export { capacity }
 
 const publicFields =
   'name slug industry description size timezone ownerId logo brandColor createdAt'
@@ -15,14 +16,18 @@ export function audit(ctx, action, resourceType, resourceId, metadata = {}) {
     resourceType,
     resourceId,
     metadata,
-    severity: 'info',
+    severity: ['ownership.transferred', 'workspace.deleted'].includes(action)
+      ? 'high'
+      : action.startsWith('member.') || action.startsWith('billing.')
+        ? 'warning'
+        : 'info',
   })
 }
 export async function resolve(user, slug, lock = false, joining = false) {
   const filter = { slug, status: 'active' }
   const tenant = await (
     lock
-      ? Tenant.findOneAndUpdate(filter, { $inc: { revision: 1 } }, { new: true })
+      ? Tenant.findOneAndUpdate(filter, { $inc: { revision: 1 } }, { returnDocument: 'after' })
       : Tenant.findOne(filter)
   )
     .select(publicFields + ' settings')
@@ -61,16 +66,19 @@ export async function list(user) {
   const tenants = await Tenant.find({ _id: { $in: ids }, status: 'active' }, 'name slug')
     .sort({ name: 1 })
     .lean()
-  const rows = await Promise.all(
-    tenants.map(async (tenant) => {
-      const member = await repository(tenant._id).members.one(
-        { userId: user._id, status: 'active' },
-        'role',
-      )
-      return member && { ...tenant, role: member.role }
-    }),
-  )
-  return rows.filter(Boolean)
+  // Only this account's active memberships in the verified directory may supply a role.
+  const memberships = await models.members
+    .find(
+      {
+        tenantId: { $in: tenants.map((t) => t._id) },
+        userId: user._id,
+        status: 'active',
+      },
+      'tenantId role',
+    )
+    .lean()
+  const roles = new Map(memberships.map((m) => [m.tenantId, m.role]))
+  return tenants.filter((t) => roles.has(t._id)).map((t) => ({ ...t, role: roles.get(t._id) }))
 }
 export async function create(user, data) {
   try {
@@ -88,35 +96,32 @@ export async function create(user, data) {
     throw err
   }
 }
-export async function capacity(db, kind) {
-  const subscription = await db.billing.one()
-  const plan = subscription?.status === 'active' ? subscription.plan : 'Free'
-  const limit = (plans[plan] || plans.Free)[kind]
-  const count = await db[kind].count(
-    kind === 'members' ? { status: 'active' } : { status: { $ne: 'Archived' } },
-  )
-  return { count, limit }
-}
 export async function detail(ctx) {
   const { member, tenant, db } = ctx
   const { settings, ...info } = tenant
+  const { plan, features } = await entitlement(db)
   return {
     ...info,
+    features,
     member,
     permissions: permissions(member.role),
     step: member.role === 'Owner' ? settings?.step : undefined,
-    usage: await capacity(db, 'members'),
+    usage: await capacity(db, 'members', plan),
   }
 }
 export async function settings(ctx, data) {
+  if (data.brandColor !== undefined || data.logo !== undefined) await feature(ctx.db, 'Branding')
   await Tenant.updateOne({ _id: ctx.tenant._id }, data)
   await audit(ctx, 'workspace.updated', 'workspace', ctx.tenant._id)
   return data
 }
 export async function members({ db, member }) {
-  const rows = await db.members.list({ status: 'active' }, '-tenantId')
+  const rows = await db.members.list(
+    { status: 'active' },
+    '-tenantId -notificationSettings -digestDay',
+  )
   const people = await User.find(
-    { _id: { $in: rows.map((m) => m.userId) } },
+    { _id: { $in: rows.map((m) => m.userId) }, status: 'active' },
     member.role === 'Owner' ? 'name email avatar' : 'name avatar',
   ).lean()
   const byId = new Map(people.map((p) => [p._id, p]))

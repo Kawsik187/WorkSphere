@@ -26,26 +26,31 @@
   display: flex;
   gap: 16px;
   align-items: center;
-  padding-block: 18px;
+  padding-block: 16px;
   border-top: 1px solid var(--line);
   margin-top: 12px;
   overflow-wrap: anywhere;
 }
+.spaceDirectory .spaceChoice {
+  padding: 18px 20px;
+}
 .spaceChoice.panel:hover,
 .projectLink:hover {
-  color: var(--link);
+  color: var(--ink);
   border-color: var(--brand);
 }
 .spaceChoice h2 {
-  font-size: 18px;
+  font-size: 17px;
 }
 .role {
-  color: var(--link);
-  background: var(--soft);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 9px;
-  border-radius: 20px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 550;
+  padding: 2px 8px;
+  border-radius: var(--round-sm);
+  white-space: nowrap;
 }
 .empty {
   text-align: center;
@@ -92,19 +97,21 @@
   color: var(--muted);
 }
 .steps b {
-  width: 25px;
-  height: 25px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--bg);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 .steps .current {
-  color: var(--link);
+  color: var(--ink);
 }
 .steps .current b {
-  background: var(--hover);
-  color: white;
+  background: var(--brand);
+  color: var(--brand-ink);
 }
 .setup form button[type='submit'] {
   width: 100%;
@@ -112,11 +119,94 @@
 .setup form + form button,
 .setup small + form button {
   background: var(--surface);
-  color: var(--link);
+  color: var(--ink);
   border-color: var(--line);
 }
 .workspace aside {
-  gap: 24px;
+  gap: 16px;
+}
+.workspace aside nav {
+  display: grid;
+  gap: 6px;
+}
+.workspace .navSection {
+  display: grid;
+  gap: 2px;
+}
+.workspace .navSection + .navSection {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.workspace .navGroup {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--secondary);
+  padding: 2px 12px 4px;
+}
+.workspace.mini .navGroup {
+  display: none;
+}
+.workspace aside nav a {
+  min-height: 36px;
+  padding-block: 7px;
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+.workspace aside nav a[aria-current='page'] {
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+.brandSymbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-left: 3px solid var(--brand);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+}
+.workspace header > button,
+.workspace .tools button {
+  min-width: 32px;
+  min-height: 34px;
+  border-radius: var(--round-sm);
+}
+.workspace header > button {
+  align-items: center;
+  justify-content: center;
+}
+.workspace header > button svg {
+  margin-inline: auto;
+}
+.workspace header > button:hover,
+.workspace .tools button:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.workspace .content :is(progress, table, .stats, .metric) {
+  font-variant-numeric: tabular-nums;
+}
+.workspace .pageTitle > div {
+  min-width: 0;
+}
+.workspace .pageTitle p:not(:empty) {
+  margin-top: 5px;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace .pageTitle {
+    animation: enter-title 160ms ease-out;
+  }
+  @keyframes enter-title {
+    from {
+      opacity: 0.6;
+      transform: translateY(3px);
+    }
+  }
 }
 .workspace .switch select,
 .drawer select {
@@ -190,8 +280,9 @@
   color: var(--danger);
 }
 .destructive .btn.primary {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--brand-ink);
 }
 label.checkMember {
   display: flex;
@@ -256,6 +347,7 @@ label.checkMember {
   }
   .workspace header {
     gap: 6px;
+    padding-inline: 10px;
   }
   .spaceDirectory .spaceChoice h2 {
     font-size: 15px;

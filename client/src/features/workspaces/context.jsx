@@ -33,15 +33,38 @@ export function useWrite() {
   return async (path, body = {}, method = 'POST') => {
     const result = await api('tenants' + path, body, method)
     const prefix = path.split('/')[1]
-    const taskChange = /^\/[^/]+\/(tasks|mentions)(\/|$)/.test(path)
-    await client.invalidateQueries({
+    const taskChange = /^\/[^/]+\/tasks(\/|$)/.test(path)
+    const messageChange = /^\/[^/]+\/(mentions|notifications)(\/|$)/.test(path)
+    const refreshMentions = path.endsWith('/comments') || method === 'DELETE'
+    // A confirmed task save should not wait on every open report or discussion.
+    const savedTask = method === 'PATCH' && /^\/[^/]+\/tasks\/[^/]+$/.test(path)
+    if (savedTask)
+      client.setQueryData(['workspace', user._id, '/' + prefix + '/tasks'], (rows) =>
+        rows?.map((row) =>
+          row._id === result._id && row.version <= result.version ? result : row,
+        ),
+      )
+    const refresh = client.invalidateQueries({
       queryKey: ['workspace', user._id],
       predicate: (q) =>
-        !taskChange ||
-        ['/tasks', '/mentions', '/projects/', '/calendar', '/search'].some((s) =>
-          q.queryKey[2]?.startsWith('/' + prefix + s),
-        ),
+        messageChange
+          ? ['/notifications', '/mentions'].some((s) => q.queryKey[2]?.startsWith('/' + prefix + s))
+          : !taskChange ||
+            [
+              '/tasks',
+              ...(refreshMentions ? ['/mentions'] : []),
+              '/projects/',
+              '/calendar',
+              '/search',
+              '/dashboard',
+              '/analytics',
+              '/workload',
+              '/risks',
+              '/notifications',
+              '/automations',
+            ].some((s) => q.queryKey[2]?.startsWith('/' + prefix + s)),
     })
+    if (!savedTask) await refresh
     return result
   }
 }

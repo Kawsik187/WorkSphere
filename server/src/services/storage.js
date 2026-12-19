@@ -3,7 +3,8 @@ import { resolve, extname } from 'node:path'
 import { fileTypeFromBuffer } from 'file-type'
 import { env, random, log } from '../config/index.js'
 import { reject } from '../utils/http.js'
-import { missing, mutate, conflict } from './tenants.js'
+import { enforce } from './entitlements.js'
+import { missing, mutate } from './tenants.js'
 import { activity, editable, task } from './tasks.js'
 
 const root = resolve(env.UPLOAD_DIRECTORY)
@@ -47,11 +48,7 @@ export async function upload(ctx, id, file) {
     return await mutate(ctx, 'attachments.create', async (current) => {
       const { item, parent } = await task(current, id)
       editable(parent)
-      const [used] = await current.db.attachments.aggregate({}, [
-        { $group: { _id: null, total: { $sum: '$size' } } },
-      ])
-      if ((used?.total || 0) + values.size > env.MAX_TENANT_STORAGE)
-        conflict('Workspace storage limit reached.')
+      await enforce(current.db, 'storage', values.size)
       const row = await current.db.attachments.create({
         ...values,
         taskId: id,

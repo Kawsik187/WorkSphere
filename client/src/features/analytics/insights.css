@@ -1,0 +1,312 @@
+.insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.insights .toolbar {
+  margin-bottom: -10px;
+}
+.insights .newProject {
+  margin-left: auto;
+}
+.insights small,
+.seriesKeys,
+.insights summary {
+  color: var(--muted);
+  font-size: 12px;
+  display: block;
+}
+.insights summary {
+  display: list-item;
+  cursor: pointer;
+}
+.metrics,
+.insightGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.insightGrid {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.insights .panel {
+  padding: 20px;
+}
+.insights h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.metrics section > div,
+.seriesKeys,
+.seriesKeys span,
+.distribution > div + div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.metrics section > div {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+.metrics svg.lucide {
+  width: 16px;
+  height: 16px;
+  color: var(--secondary);
+}
+.metrics b,
+.taskRing b {
+  display: block;
+  font-size: 28px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  margin-top: 10px;
+  color: var(--ink);
+}
+.insights .spread + small {
+  margin-top: 4px;
+}
+.insightEmpty {
+  padding: 36px 0;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+.plot {
+  margin: 18px 0 8px;
+}
+.insights i {
+  display: inline-block;
+  border-radius: 50%;
+  height: 8px;
+  width: 8px;
+  flex: none;
+}
+.insights .seriesKeys {
+  gap: 14px;
+}
+.chartTable,
+.scrollRows {
+  max-height: 315px;
+  overflow: auto;
+}
+.chartTable table {
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.chartTable td,
+.chartTable th {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.chartTable th {
+  color: var(--secondary);
+  font-weight: 600;
+}
+.chartTable td:not(:first-child),
+.chartTable th:not(:first-child) {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.distribution {
+  display: flex;
+  gap: 6%;
+  align-items: center;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  min-height: 220px;
+  margin-top: 8px;
+}
+.distribution > div + div {
+  flex: 1;
+  min-width: 140px;
+}
+.distribution > div + div > div {
+  padding: 6px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.distribution > div + div > div:last-child {
+  border-bottom: 0;
+}
+.distribution > div + div b {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.taskRing {
+  width: 44%;
+  min-width: 144px;
+  position: relative;
+}
+.taskRing > div + div {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+}
+.taskRing b {
+  margin: 0;
+  font-size: 24px;
+}
+.taskRing .recharts-tooltip-wrapper {
+  z-index: 2;
+}
+.insightRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 13px 0;
+  font-size: 13.5px;
+}
+.insightRow + .insightRow {
+  border-top: 1px solid var(--line);
+}
+.insightRow > div {
+  flex: 1;
+  min-width: 0;
+}
+.insightRow > svg {
+  color: var(--secondary);
+  flex: none;
+}
+.insightRow > strong {
+  min-width: 44px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+}
+.insightRow .late {
+  color: var(--danger);
+  font-weight: 600;
+}
+.insightRow progress {
+  appearance: none;
+  width: 24%;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surface-2);
+  color: var(--brand);
+}
+.insightRow progress::-webkit-progress-bar {
+  background: var(--surface-2);
+}
+.insightRow progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 3px;
+}
+.insightRow progress::-moz-progress-bar {
+  background: var(--brand);
+}
+.insights :is(a, button).insightRow:hover {
+  color: var(--link);
+}
+.insights :is(a, button).insightRow:hover > svg {
+  color: var(--link);
+}
+.effort {
+  margin: 22px 0;
+}
+.effort b {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.effort meter {
+  width: 100%;
+  height: 8px;
+  margin: 8px 0 6px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.effort meter::-webkit-meter-bar {
+  background: var(--surface-2);
+  border: 0;
+}
+.effort meter::-webkit-meter-optimum-value {
+  background: var(--brand);
+  border-radius: 4px;
+}
+.effort:last-child meter::-webkit-meter-optimum-value {
+  background: var(--success);
+}
+@media (max-width: 1150px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .insightGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 960px) {
+  .insightGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .insights .panel {
+    padding: 16px;
+  }
+  .metrics,
+  .insightGrid {
+    gap: 10px;
+  }
+  .insights .metrics .panel {
+    padding: 14px;
+  }
+  .metrics section > div {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .metrics b {
+    font-size: 24px;
+  }
+  .insights .newProject {
+    margin-left: 0;
+  }
+  .insightRow {
+    gap: 8px;
+  }
+  .insights .toolbar select {
+    max-width: 100%;
+  }
+}
+
+.fullTimeline {
+  grid-column: 1/-1;
+}
+@media (min-width: 1151px) {
+  .teamMetrics {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .teamMetrics .panel {
+    padding: 16px;
+  }
+}
+@media (max-width: 1150px) {
+  .teamMetrics .panel:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .teamMetrics .panel:last-child b {
+    margin: 0;
+    font-size: 18px;
+  }
+}

@@ -12,27 +12,38 @@ import {
   addWeeks,
   addMonths,
 } from 'date-fns'
-import { Bell, Search, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { Modal } from '../../components/ui'
+import { AtSign, Search, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { NotificationBell } from '../intelligence/Notifications'
+import { Modal, ThemeToggle } from '../../components/ui'
 import { useSpace, useWrite, useData, Pending } from '../workspaces/context'
 import { useWork } from './work'
 const dateKey = (date) => format(date, 'yyyy-MM-dd')
 export function Calendar({ parent }) {
-  const { base, space } = useSpace(),
+  const { base, space, projects } = useSpace(),
     { today, open } = useWork(),
     navigate = useNavigate()
   const [mode, setMode] = useState('Month'),
     [date, setDate] = useState(parseISO(today)),
-    [mine, setMine] = useState(false)
-  const month = mode === 'Month',
+    [mine, setMine] = useState(false),
+    [kind, setKind] = useState(''),
+    [project, setProject] = useState('')
+  const selected = parent?._id || project
+  const month = mode !== 'Week',
     shift = month ? addMonths : addWeeks
   const start = startOfWeek(month ? startOfMonth(date) : date, { weekStartsOn: 1 })
   const end = endOfWeek(month ? endOfMonth(date) : date, { weekStartsOn: 1 })
   const query = useData(base + '/calendar?from=' + dateKey(start) + '&to=' + dateKey(end))
   const events = query.data?.filter(
     (e) =>
-      (!parent || e.projectId === parent._id) && (!mine || e.assigneeId === space.member.userId),
+      (!selected || e.projectId === selected) &&
+      (!kind || e.type === kind) &&
+      (!mine || e.assigneeId === space.member.userId),
   )
+  const byDay = new Map()
+  for (const event of events || []) {
+    if (!byDay.has(event.date)) byDay.set(event.date, [])
+    byDay.get(event.date).push(event)
+  }
   return (
     <section className="panel schedule">
       <div className="toolbar">
@@ -57,42 +68,95 @@ export function Calendar({ parent }) {
         <select aria-label="Calendar view" value={mode} onChange={(e) => setMode(e.target.value)}>
           <option>Month</option>
           <option>Week</option>
+          <option>Agenda</option>
         </select>
-        <button className="btn" aria-pressed={mine} onClick={() => setMine(!mine)}>
+        <button
+          className="btn"
+          aria-pressed={mine}
+          onClick={() => {
+            setMine(!mine)
+            setKind('')
+          }}
+        >
           {mine ? 'Show everyone' : 'My deadlines'}
         </button>
+      </div>
+      <div className="toolbar">
+        <input
+          type="date"
+          aria-label="Jump to date"
+          value={dateKey(date)}
+          onChange={(e) => {
+            if (e.target.value) setDate(parseISO(e.target.value))
+          }}
+        />
+        {!parent && (
+          <select
+            aria-label="Calendar project"
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+          >
+            <option value="">All projects</option>
+            {projects
+              .filter((p) => p.status !== 'Archived')
+              .map((p) => (
+                <option value={p._id} key={p._id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+        )}
+        {!mine && (
+          <select aria-label="Event type" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">All events</option>
+            <option>Task</option>
+            <option>Milestone</option>
+            <option>Project</option>
+          </select>
+        )}
       </div>
       <small>{space.timezone} · Tasks, project deadlines and milestones</small>
       {query.error || !events ? (
         <Pending query={query} />
       ) : (
-        <div className="calendarGrid">
+        <div
+          role="region"
+          aria-label="Calendar events"
+          tabIndex={0}
+          className={mode === 'Agenda' ? 'calendarGrid agenda' : 'calendarGrid'}
+        >
+          {mode === 'Agenda' &&
+            !events.some((e) => e.date.slice(0, 7) === dateKey(date).slice(0, 7)) && (
+              <p>No matching deadlines this month.</p>
+            )}
           {eachDayOfInterval({ start, end }).map((day) => {
             const key = dateKey(day)
+            if (mode === 'Agenda' && (day.getMonth() !== date.getMonth() || !byDay.has(key)))
+              return null
             return (
               <div key={key} className={today === key ? 'today' : ''}>
-                <small>{format(day, 'EEE d')}</small>
-                {events
-                  .filter((e) => e.date === key)
-                  .map((e, i) => (
-                    <button
-                      key={i}
-                      onClick={() =>
-                        e.id
-                          ? open(e.id)
-                          : navigate(
-                              '/app' +
-                                base +
-                                '/projects/' +
-                                e.projectId +
-                                (e.type === 'Milestone' ? '?tab=Milestones' : ''),
-                            )
-                      }
-                    >
-                      {e.type} · {e.name}
-                      {e.done ? ' ✓' : ''}
-                    </button>
-                  ))}
+                <small className="font-mono">{format(day, 'EEE d')}</small>
+                {(byDay.get(key) || []).map((e, i) => (
+                  <button
+                    key={i}
+                    data-kind={e.type}
+                    data-late={!e.done && e.date < today}
+                    onClick={() =>
+                      e.id
+                        ? open(e.id)
+                        : navigate(
+                            '/app' +
+                              base +
+                              '/projects/' +
+                              e.projectId +
+                              (e.type === 'Milestone' ? '?tab=Milestones' : ''),
+                          )
+                    }
+                  >
+                    {e.type} · {e.name}
+                    {e.done ? ' ✓' : ''}
+                  </button>
+                ))}
               </div>
             )
           })}
@@ -111,11 +175,15 @@ export function Tools() {
         className={online ? 'connection' : 'connection fallback'}
         title={online ? 'Updates connected' : 'Refreshing every 30 seconds'}
       >
-        {online ? 'Live' : 'Polling'}
+        {online ? 'Live' : 'Reconnecting · Polling'}
       </span>
-      <button aria-label="Search workspace" onClick={() => palette('search')}>
+      <button
+        aria-label="Search workspace"
+        title="Search workspace (Ctrl+K)"
+        onClick={() => palette('search')}
+      >
         <Search />
-        <span>Search Ctrl K</span>
+        <span>Search</span>
       </button>
       {can('tasks.manage') && projects.some((p) => p.status !== 'Archived') && (
         <button aria-label="Quick create task" onClick={() => add()}>
@@ -123,15 +191,17 @@ export function Tools() {
         </button>
       )}
       <button aria-label={'Mentions, ' + unread + ' unread'} onClick={() => palette('mentions')}>
-        <Bell />
+        <AtSign />
         {unread || ''}
       </button>
+      <NotificationBell />
+      <ThemeToggle />
     </div>
   )
 }
 export function Command({ close }) {
   const { base, can, projects } = useSpace(),
-    { command, open, add, mentions } = useWork()
+    { command, open, add, mentions, mentionQuery } = useWork()
   const [q, set] = useState(''),
     [term, search] = useState(''),
     [page, setPage] = useState(1)
@@ -151,7 +221,11 @@ export function Command({ close }) {
   }
   return command === 'mentions' ? (
     <Modal title="Mentions" description="Recent comments that mention you." close={close}>
-      {!mentions.length && <p>No mentions yet.</p>}
+      {mentionQuery.error || !mentionQuery.data ? (
+        <Pending query={mentionQuery} />
+      ) : (
+        !mentions.length && <p>No mentions yet.</p>
+      )}
       {mentions.map((m) => (
         <button
           key={m._id}
@@ -204,7 +278,15 @@ export function Command({ close }) {
               </button>
             </>
           )}
-          {['dashboard', 'tasks', 'board', 'calendar', 'team', 'projects'].map((p) => (
+          {[
+            'dashboard',
+            'tasks',
+            'board',
+            'calendar',
+            'team',
+            'projects',
+            ...(can('analytics.read') ? ['analytics'] : []),
+          ].map((p) => (
             <button
               key={p}
               className="linkedTask capitalize"

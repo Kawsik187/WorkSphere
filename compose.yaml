@@ -1,0 +1,42 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+    image: worksphere-api:${RELEASE:-local}
+    env_file: ${API_ENV_FILE:-.env.production}
+    environment:
+      NODE_ENV: production
+      CLIENT_URL: ${CLIENT_URL:?Set HTTPS origin}
+      PORT: 4100
+      TRUST_PROXY_HOPS: 1
+      UPLOAD_DIRECTORY: /data/uploads
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - uploads:/data/uploads
+    restart: unless-stopped
+    stop_grace_period: 35s
+  web:
+    build:
+      context: .
+      target: web
+    image: worksphere-web:${RELEASE:-local}
+    environment:
+      CLIENT_URL: ${CLIENT_URL}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443:443}"
+    volumes:
+      - certificates:/data
+      - config:/config
+    restart: unless-stopped
+volumes:
+  uploads:
+  certificates:
+  config:

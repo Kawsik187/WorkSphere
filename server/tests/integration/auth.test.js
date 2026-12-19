@@ -1,4 +1,5 @@
-import { it, expect, beforeAll, afterAll } from 'vitest'
+import { it, expect, beforeAll, afterAll, vi } from 'vitest'
+import nodemailer from 'nodemailer'
 import request from 'supertest'
 import mongoose from 'mongoose'
 import { randomUUID } from 'node:crypto'
@@ -49,6 +50,31 @@ afterAll(async () => {
 it('reports liveness and readiness', async () => {
   for (const p of ['health', 'ready']) await api.get('/api/v1/' + p).expect(200)
 })
+it('withdraws readiness during worker failure and shutdown while remaining live', async () => {
+  try {
+    app.locals.jobs = { redis: {}, ready: () => false }
+    await api.get('/api/v1/ready').expect(503)
+    app.locals.jobs.ready = () => true
+    await api.get('/api/v1/ready').expect(200)
+    app.locals.draining = true
+    await api.get('/api/v1/ready').expect(503)
+    await api.get('/api/v1/health').expect(200)
+  } finally {
+    delete app.locals.jobs
+    delete app.locals.draining
+  }
+})
+it('keeps responses private and refuses oversized JSON before authentication', async () => {
+  await api
+    .get(root + 'me')
+    .expect('Cache-Control', 'no-store')
+    .expect('X-Content-Type-Options', 'nosniff')
+    .expect(401)
+  const marker = 'private-body-'.repeat(3000)
+  const result = await send('login', { password: marker }).expect(413)
+  expect(result.text).not.toContain('private-body')
+  expect(result.body.errorCode).toBe('BAD_REQUEST')
+})
 it('rejects unknown origins, missing CSRF header and structured credentials', async () => {
   await api
     .post(root + 'logout')
@@ -72,6 +98,7 @@ it('registers once, uses bcrypt and only exposes safe fields', async () => {
   access = first.body.data.accessToken
   expect(first.headers['set-cookie'][0]).toMatch(/HttpOnly; SameSite=Strict/)
   expect(first.body.data.user.email).toBe(email)
+  expect(first.body.data.verificationSent).toBe(true)
   expect(first.text).not.toMatch(/password|refreshToken|tokenHash/i)
   expect((await User.findOne({ email })).passwordHash).toMatch(/^\$2/)
   await get('me', access).expect(200)
@@ -90,6 +117,8 @@ it('verifies using a hashed one-time token', async () => {
   await send('verify-email', { token: replacement }).expect(400)
   await send('verify-email', { token }).expect(400)
   expect((await get('me', access)).body.data.isEmailVerified).toBe(true)
+  const already = await send('resend-verification', {}, '', access).expect(200)
+  expect(already.body.data.verified).toBe(true)
 })
 it('rejects expired access and refresh tokens', async () => {
   for (const refresh of [true, false]) {
@@ -168,6 +197,86 @@ it('isolates sessions by owner and rejects inactive accounts', async () => {
   await User.updateOne({ email }, { status: 'suspended' })
   await get('me', a.body.data.accessToken).expect(401)
   await send('refresh', {}, cookie(a)).expect(401)
+})
+it('keeps registration unverified and reports rejected SMTP instead of claiming delivery', async () => {
+  const sendMail = vi.fn().mockRejectedValue(
+    Object.assign(Error('Private diagnostic'), {
+      code: 'EAUTH',
+      responseCode: 535,
+    }),
+  )
+  const mock = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail })
+  const original = env.SMTP_HOST
+  env.SMTP_HOST = 'localhost'
+  try {
+    const result = await send('register', {
+      name: 'Test User',
+      email: 'failure@example.org',
+      password,
+    }).expect(201)
+    const data = result.body.data
+    expect(data.verificationSent).toBe(false)
+    expect(data.user.isEmailVerified).toBe(false)
+    const retry = await send('resend-verification', {}, '', data.accessToken).expect(503)
+    expect(retry.body.errorCode).toBe('MAIL_UNAVAILABLE')
+    expect(retry.text).not.toContain('Private diagnostic')
+    expect(sendMail).toHaveBeenCalledTimes(2)
+  } finally {
+    env.SMTP_HOST = original
+    mock.mockRestore()
+  }
+})
+it('updates and validates profile dateOfBirth and phone number', async () => {
+  const reg = await send('register', {
+    name: 'Profile User',
+    email: 'profile-' + db + '@example.org',
+    password,
+  }).expect(201)
+  const token = reg.body.data.accessToken
+  await api
+    .patch(root + 'me')
+    .set(headers)
+    .set('Authorization', 'Bearer ' + token)
+    .send({
+      name: 'Profile User',
+      bio: 'QA lead',
+      dateOfBirth: '2099-01-01',
+      phone: '+1 555-0199',
+      theme: 'dark',
+      timezone: 'UTC',
+    })
+    .expect(400)
+  await api
+    .patch(root + 'me')
+    .set(headers)
+    .set('Authorization', 'Bearer ' + token)
+    .send({
+      name: 'Profile User',
+      bio: 'QA lead',
+      dateOfBirth: '1995-05-15',
+      phone: 'invalid<script>',
+      theme: 'dark',
+      timezone: 'UTC',
+    })
+    .expect(400)
+  const saved = await api
+    .patch(root + 'me')
+    .set(headers)
+    .set('Authorization', 'Bearer ' + token)
+    .send({
+      name: 'Profile User',
+      bio: 'QA lead',
+      dateOfBirth: '1995-05-15',
+      phone: '+1 555-0199',
+      theme: 'dark',
+      timezone: 'UTC',
+    })
+    .expect(200)
+  expect(saved.body.data).toMatchObject({
+    email: 'profile-' + db + '@example.org',
+    dateOfBirth: '1995-05-15',
+    phone: '+1 555-0199',
+  })
 })
 it('returns a consistent throttle response', async () => {
   for (let i = 0; i < 15; i++) await send('login', {})

@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, MailCheck } from 'lucide-react'
 import { Logo, Password, Submit, ErrorMessage } from '../../components/ui'
 import { useAuth } from '../../context/Account'
 import { api } from '../../services/api'
+
 const pages = {
   login: ['Welcome back', 'Sign in to your WorkSphere account.', 'Log in'],
   register: ['Create your account', 'Start free. No credit card required.', 'Create account'],
@@ -29,6 +30,7 @@ const pages = {
     'Password updated. Sign in with your new password.',
   ],
 }
+
 export default function Auth({ action }) {
   const [title, description, cta, success] = pages[action]
   const login = action === 'login',
@@ -52,6 +54,7 @@ export default function Auth({ action }) {
       ? '/onboarding'
       : '/app'
   if (user && (login || signup)) return <Navigate to={destination} replace />
+
   async function submit(fields) {
     setError(null)
     try {
@@ -68,7 +71,10 @@ export default function Auth({ action }) {
       const data = await api(action, fields)
       if (login || signup) {
         signIn(data)
-        navigate(destination, { replace: true })
+        navigate(destination, {
+          replace: true,
+          state: { deliveryFailed: data.verificationSent === false },
+        })
         return
       }
       if (reset) clear()
@@ -79,26 +85,28 @@ export default function Auth({ action }) {
       setError(e)
     }
   }
+
   return (
     <main className="authPage">
       <Logo />
       <motion.section
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18 }}
         className="panel authCard"
       >
         {done ? (
-          <>
+          <div className="flex flex-col items-start gap-3">
             <MailCheck className="accent" />
-            <h1>{success}</h1>
-            <Link className="btn primary" to={user ? '/app' : '/login'}>
+            <h1 className="font-display text-[30px] font-normal leading-tight">{success}</h1>
+            <Link className="btn primary w-full mt-2" to={user ? '/app' : '/login'}>
               {user ? 'Open account' : 'Back to login'}
             </Link>
-          </>
+          </div>
         ) : (
           <>
-            <h1>{title}</h1>
-            <p className="muted">{description}</p>
+            <h1 className="font-display text-[32px] font-normal leading-tight mb-1.5">{title}</h1>
+            <p className="muted text-sm">{description}</p>
             <form onSubmit={handleSubmit(submit)}>
               {signup && (
                 <label>
@@ -142,26 +150,30 @@ export default function Auth({ action }) {
                 <ArrowRight />
               </Submit>
             </form>
-            {login || signup ? (
-              <p className="text-center text-sm">
-                {login ? 'New to WorkSphere?' : 'Already have an account?'}{' '}
-                <Link className="accent" to={(login ? '/register' : '/login') + invite}>
-                  {login ? 'Start free' : 'Log in'}
+            <div className="mt-5 pt-4 border-t border-[var(--line)]">
+              {login || signup ? (
+                <p className="text-center text-sm muted">
+                  {login ? 'New to WorkSphere?' : 'Already have an account?'}{' '}
+                  <Link className="accent" to={(login ? '/register' : '/login') + invite}>
+                    {login ? 'Start free' : 'Log in'}
+                  </Link>
+                </p>
+              ) : (
+                <Link
+                  className="inline-flex gap-2 items-center text-sm accent"
+                  to={reset ? '/forgot-password' : '/login'}
+                >
+                  <ArrowLeft />
+                  {reset ? 'Request another link' : 'Back to login'}
                 </Link>
-              </p>
-            ) : (
-              <Link
-                className="inline-flex gap-2 items-center text-sm accent"
-                to={reset ? '/forgot-password' : '/login'}
-              >
-                <ArrowLeft />
-                {reset ? 'Request another link' : 'Back to login'}
-              </Link>
-            )}
+              )}
+            </div>
           </>
         )}
         {__LOCAL_MAIL__ && !login && (
-          <small>Development mail is saved in .local/mail on the server.</small>
+          <small className="font-mono text-xs mt-4">
+            Development mail is saved in .local/mail on the server.
+          </small>
         )}
       </motion.section>
     </main>

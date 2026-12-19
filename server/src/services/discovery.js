@@ -3,7 +3,7 @@ import { members } from './tenants.js'
 import { visibleProjects } from '../policies/access.js'
 export async function search(ctx, id, { q, page }) {
   const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
-  const visible = await projects(ctx),
+  const visible = await projects(ctx, 'name'),
     people = await members(ctx)
   const hits = [
     ...visible
@@ -37,7 +37,7 @@ export async function calendar(ctx, id, { from, to }) {
   const filter = { $gte: from, $lte: to }
   const visible = await ctx.db.projects.list(
     { ...visibleProjects(ctx.user._id), status: { $ne: 'Archived' } },
-    'name dueDate milestones',
+    'name dueDate milestones status',
   )
   const rows = await ctx.db.tasks.list(
     { projectId: { $in: visible.map((p) => p._id) }, dueDate: filter },
@@ -55,7 +55,13 @@ export async function calendar(ctx, id, { from, to }) {
   }))
   for (const p of visible) {
     if (p.dueDate >= from && p.dueDate <= to)
-      events.push({ type: 'Project', date: p.dueDate, name: p.name, projectId: p._id })
+      events.push({
+        type: 'Project',
+        date: p.dueDate,
+        name: p.name,
+        projectId: p._id,
+        done: p.status === 'Completed',
+      })
     for (const m of p.milestones)
       if (m.date >= from && m.date <= to)
         events.push({
@@ -69,17 +75,29 @@ export async function calendar(ctx, id, { from, to }) {
   return events
 }
 export async function mentions(ctx) {
-  const visible = await projects(ctx)
+  const visible = await projects(ctx, '_id')
   const rows = await ctx.db.notifications.list(
-    { userId: ctx.user._id, type: 'mention', projectId: { $in: visible.map((p) => p._id) } },
+    {
+      userId: ctx.user._id,
+      type: 'mention',
+      $or: [{ deliverAt: null }, { deliverAt: { $lte: new Date() } }],
+      projectId: { $in: visible.map((p) => p._id) },
+    },
     'resourceId title isRead createdAt',
     { limit: 50, sort: { createdAt: -1 } },
   )
   return rows
 }
 export async function markRead(ctx, data, id) {
+  const visible = await projects(ctx, '_id')
   await ctx.db.notifications.update(
-    { _id: id, userId: ctx.user._id, type: 'mention' },
+    {
+      _id: id,
+      userId: ctx.user._id,
+      type: 'mention',
+      projectId: { $in: visible.map((p) => p._id) },
+      $or: [{ deliverAt: null }, { deliverAt: { $lte: new Date() } }],
+    },
     { isRead: true, readAt: new Date() },
   )
 }

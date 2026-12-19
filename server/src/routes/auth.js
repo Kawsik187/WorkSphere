@@ -23,7 +23,8 @@ const limiter = (limit) =>
     handler: () => reject(429, 'Too many attempts. Try again later.', 'RATE_LIMIT'),
   })
 const attempts = limiter(15),
-  emails = limiter(10)
+  emails = limiter(10),
+  sessionOps = limiter(60)
 function session(res, { refreshToken, ...data }, code) {
   res.cookie('ws_refresh', refreshToken, { ...cookie, maxAge: ms(env.REFRESH_TOKEN_EXPIRY) })
   ok(res, data, 'Signed in', code)
@@ -36,8 +37,10 @@ for (const action of ['login', 'register'])
       action === 'register' ? 201 : 200,
     )
   })
-router.post('/refresh', async (req, res) => session(res, await auth.rotate(refresh(req))))
-router.post('/logout', async (req, res) => {
+router.post('/refresh', sessionOps, async (req, res) =>
+  session(res, await auth.rotate(refresh(req))),
+)
+router.post('/logout', sessionOps, async (req, res) => {
   await auth.logout(refresh(req))
   res.clearCookie('ws_refresh', cookie)
   ok(res)
@@ -60,8 +63,7 @@ router.patch('/me', async (req, res) =>
   ok(res, await auth.profile(req.auth.user._id, schemas.profile.parse(req.body))),
 )
 router.post('/resend-verification', emails, async (req, res) => {
-  await auth.resend(req.auth.user)
-  ok(res)
+  ok(res, await auth.resend(req.auth.user))
 })
 router.post('/change-password', attempts, async (req, res) => {
   await auth.change(req.auth.user._id, schemas.change.parse(req.body))

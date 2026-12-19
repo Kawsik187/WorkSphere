@@ -34,9 +34,15 @@ const settings = {
 }
 export const input = {
   ...delivery,
+  checkout: z.strictObject({ plan: z.enum(['Pro', 'Enterprise']) }),
+  simulate: z.strictObject({ plan: z.enum(['Free', 'Pro', 'Enterprise']) }),
   create: z.strictObject(settings).partial().extend({ name, slug }),
   settings: z
-    .strictObject(settings)
+    .strictObject({
+      ...settings,
+      brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      logo: z.string().trim().max(4),
+    })
     .partial()
     .refine((x) => Object.keys(x).length > 0),
   invite: z.strictObject({ email, role }),
@@ -50,7 +56,7 @@ export const input = {
       designation: text,
       skills: z.array(text.min(1)).max(30),
       weeklyCapacityHours: z.number().min(0).max(168),
-      relevantExperience: z.number().min(0).max(80),
+      relevantExperience: z.number().min(0).max(80).nullable(),
     })
     .partial()
     .refine((x) => Object.keys(x).length > 0),

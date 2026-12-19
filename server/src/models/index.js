@@ -31,6 +31,8 @@ export const User = globalModel('User', {
   passwordHash: required,
   avatar: String,
   bio: String,
+  dateOfBirth: String,
+  phone: String,
   globalRole: String,
   workspaceIds: [String],
   isEmailVerified: Boolean,
@@ -66,6 +68,7 @@ export const Token = globalModel('Token', {
   expires: { type: Date, expires: 0 },
 })
 export const Event = globalModel('Event', {
+  reason: String,
   actorId: String,
   action: String,
   resourceId: String,
@@ -83,6 +86,8 @@ export const models = {
       relevantExperience: Number,
       weeklyCapacityHours: { type: Number, default: 40 },
       status: active,
+      notificationSettings: Object,
+      digestDay: String,
       joinedAt: { type: Date, default: Date.now },
     },
     ['!userId', 'status role'],
@@ -107,6 +112,10 @@ export const models = {
       billingProvider: String,
       stripeCustomerId: String,
       stripeSubscriptionId: String,
+      lastEventAt: Number,
+      checkoutPlan: String,
+      checkoutUntil: Date,
+      checkoutKey: String,
       currentPeriodStart: Date,
       currentPeriodEnd: Date,
       cancelAtPeriodEnd: Boolean,
@@ -124,7 +133,7 @@ export const models = {
       severity: String,
       timestamp: { type: Date, default: Date.now },
     },
-    ['actorId action'],
+    ['actorId action', 'timestamp', 'severity timestamp', 'action timestamp'],
   ),
   projects: model(
     'Project',
@@ -181,6 +190,8 @@ export const models = {
       'title',
       'projectId status position',
       'projectId dueDate',
+      'projectId completedAt',
+      'projectId createdAt',
       'parentTaskId',
     ],
   ),
@@ -215,13 +226,15 @@ export const models = {
       deduplicationKey: String,
       isRead: { type: Boolean, default: false },
       readAt: Date,
+      deliverAt: Date,
+      items: Number,
     },
     ['!userId deduplicationKey', 'userId isRead'],
   ),
   activity: model(
     'Activity',
     { userId: String, projectId: String, taskId: String, action: String, summary: String },
-    ['projectId'],
+    ['projectId', 'projectId createdAt', 'userId createdAt'],
   ),
   risks: model(
     'RiskAssessment',
@@ -233,8 +246,30 @@ export const models = {
       recommendations: [String],
       evaluatedAt: Date,
       blocked: [String],
+      overdue: [String],
+      urgent: [String],
+      warnings: [String],
+      components: Object,
+      explanation: String,
+      days: Number,
+      hours: Number,
+      capacity: Number,
+      unknown: Number,
     },
     ['!projectId'],
+  ),
+  executions: model(
+    'AutomationExecution',
+    {
+      ruleId: required,
+      projectId: required,
+      eventKey: required,
+      trigger: String,
+      taskId: String,
+      status: String,
+      message: String,
+    },
+    ['!ruleId eventKey', 'projectId createdAt'],
   ),
   automations: model('AutomationRule', {
     name: required,
@@ -244,8 +279,22 @@ export const models = {
     enabled: Boolean,
     createdBy: String,
   }),
-  receipts: model('Receipt', { eventId: required, amount: Number }, ['!eventId']),
+  receipts: model(
+    'Receipt',
+    {
+      eventId: required,
+      amount: Number,
+      currency: String,
+      kind: String,
+      invoiceId: String,
+      status: String,
+      url: String,
+    },
+    ['!eventId'],
+  ),
 }
+models.billing.schema.index({ stripeCustomerId: 1 }, { unique: true, sparse: true })
+models.receipts.schema.index({ eventId: 1 }, { unique: true })
 export const connect = async (uri = env.MONGODB_URI) => {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 })
   await Promise.all(Object.values(mongoose.models).map((m) => m.init()))

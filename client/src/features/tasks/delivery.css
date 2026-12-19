@@ -45,12 +45,14 @@
 .tools button:first-of-type {
   border: 1px solid var(--line);
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--round-sm);
   font-size: 12px;
-  background: var(--bg);
+  background: var(--surface);
+  color: var(--ink);
 }
 .connection {
   font-size: 12px;
+  font-family: var(--font-mono);
 }
 .connection::before {
   display: inline-block;
@@ -62,8 +64,8 @@
   margin-right: 5px;
 }
 .toolbar {
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 8px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
 .toolbar input,
@@ -71,15 +73,17 @@
   margin: 0;
   max-width: 220px;
   width: auto;
-  padding: 8px 10px;
+  padding: 6px 10px;
   font-size: 13px;
   min-width: 0;
-  height: 38px;
+  height: 36px;
+  border-radius: var(--round-sm);
 }
 .toolbar .btn {
-  height: 38px;
+  height: 36px;
   font-size: 13px;
   padding: 0 14px;
+  border-radius: var(--round-sm);
 }
 .toolbar .btn.primary {
   margin-left: auto;
@@ -99,20 +103,20 @@
 }
 .taskBoard {
   display: grid;
-  grid-template-columns: repeat(5, minmax(193px, 1fr));
+  grid-template-columns: repeat(5, minmax(200px, 1fr));
   gap: 12px;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   padding: 2px 0 16px;
 }
 .lane {
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--line) 46%, var(--bg));
+  border-radius: var(--round);
+  background: var(--surface-2);
   min-height: 440px;
   min-width: 0;
   padding: 10px;
-  border: 1px solid transparent;
-  transition: background 0.18s;
+  border: 1px solid var(--line);
+  transition: background 0.16s, border-color 0.16s;
 }
 .lane.highlight {
   background: var(--soft);
@@ -120,19 +124,23 @@
 }
 .laneHead {
   font-size: 13px;
-  gap: 6px;
-  padding: 6px 2px 16px;
-  letter-spacing: -0.02em;
+  gap: 7px;
+  padding: 4px 4px 12px;
+  letter-spacing: -0.01em;
 }
 .laneHead b {
-  font-weight: 640;
+  font-weight: 600;
+  color: var(--ink);
 }
 .laneHead span {
+  font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   background: var(--surface);
+  border: 1px solid var(--line);
   padding: 0 6px;
-  border-radius: 5px;
+  border-radius: var(--round-sm);
   color: var(--muted);
 }
 .laneHead button {
@@ -140,141 +148,189 @@
   color: var(--muted);
 }
 .laneHead svg.lucide {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 .laneHead > svg {
   color: var(--secondary);
 }
 .lane1 .laneHead > svg {
-  color: var(--info);
+  color: var(--muted);
 }
 .lane2 .laneHead > svg {
   color: var(--brand);
 }
 .lane3 .laneHead > svg {
-  color: var(--accent);
+  color: var(--warning);
 }
 .lane4 .laneHead > svg {
   color: var(--success);
 }
 .emptyLane {
+  display: block;
   text-align: center;
-  padding: 16px 6px;
-  border: 1px dashed var(--secondary);
-  border-radius: 9px;
-  opacity: 0.8;
+  padding: 18px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--round-sm);
+  color: var(--secondary);
+  font-size: 12.5px;
 }
 .taskCard {
   position: relative;
-  border-radius: 10px;
+  border-radius: var(--round-sm);
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  margin-bottom: 10px;
-  transition: border-color 0.18s;
+  margin-bottom: 8px;
+  transition: border-color 0.15s ease;
 }
 .taskCard:hover {
-  border-color: var(--brand);
+  border-color: var(--line-strong);
 }
 .taskBody {
   width: 100%;
-  padding: 13px;
+  padding: 12px;
   text-align: left;
   display: grid;
-  gap: 10px;
+  gap: 8px;
   font-size: 12px;
   overflow-wrap: anywhere;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 .taskCard .spread {
-  gap: 3px;
+  gap: 4px;
+}
+.taskId {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
 }
 .taskBody strong {
-  font-size: 14px;
-  line-height: 1.46;
-  letter-spacing: -0.02em;
-  font-weight: 610;
+  font-size: 13.5px;
+  line-height: 1.42;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+  color: var(--ink);
 }
 .grip {
   position: absolute;
   top: 7px;
   left: 1px;
   padding: 6px 3px;
-  color: var(--muted);
+  color: var(--secondary);
   cursor: grab;
   touch-action: none;
   z-index: 1;
+}
+.grip:hover {
+  color: var(--ink);
 }
 .grip + .taskBody .spread {
   padding-left: 13px;
 }
 .grip svg.lucide {
-  width: 16px;
+  width: 15px;
 }
 .taskCard.dragging {
   opacity: 0.36;
 }
 .floating {
-  box-shadow: 0 12px 24px #15195826;
-  transform: rotate(2deg);
+  box-shadow: var(--shadow-float);
+  border-color: var(--brand);
 }
 .target .taskCard {
   border-color: var(--brand);
 }
-.priorityLabel,
-.labels span {
-  display: inline-block;
-  padding: 2px 7px;
+.priorityLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
   font-size: 11px;
   line-height: 1.45;
-  font-weight: 590;
-  border-radius: 5px;
-  background: var(--soft);
-  color: var(--link);
+  font-weight: 550;
+  border-radius: var(--round-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+.priorityLabel::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--secondary);
+  flex-shrink: 0;
 }
 .priorityLow {
-  color: #10624e;
-  background: #d8f8eb;
+  color: var(--muted);
+}
+.priorityLow::before {
+  background: var(--secondary);
 }
 .priorityMedium {
-  color: #25569e;
-  background: #dfedff;
+  color: var(--ink);
+}
+.priorityMedium::before {
+  background: var(--info);
 }
 .priorityHigh {
-  color: #974508;
-  background: #ffedd3;
+  color: var(--warning);
+  background: var(--soft-warning);
+  border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
+}
+.priorityHigh::before {
+  background: var(--warning);
 }
 .priorityUrgent {
-  color: #b11a36;
-  background: #ffe2e8;
+  color: var(--danger);
+  background: var(--soft-danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+}
+.priorityUrgent::before {
+  background: var(--danger);
 }
 .labels {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
 }
-.cardBottom {
-  gap: 5px;
-  color: var(--muted);
+.labels span {
+  display: inline-block;
+  padding: 1px 6px;
   font-size: 11px;
-  margin-top: 3px;
+  line-height: 1.45;
+  font-weight: 500;
+  border-radius: var(--round-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.cardBottom {
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
 }
 .cardBottom svg.lucide,
 .taskBody .row svg.lucide {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 .taskAvatar {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: var(--soft);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   justify-content: center;
-  color: var(--link);
-  font-weight: 680;
-  font-size: 11px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 10px;
   flex-shrink: 0;
 }
 .taskList.panel {
@@ -297,16 +353,20 @@
   border-top: 1px solid var(--line);
 }
 .taskList button b {
-  font-weight: 550;
-  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--secondary);
 }
 .taskList button b span {
+  font-family: var(--font-sans);
+  font-size: 14px;
   color: var(--ink);
-  font-weight: 630;
-  margin-left: 5px;
+  font-weight: 600;
+  margin-left: 6px;
 }
 .taskList button:hover b span {
-  color: var(--link);
+  color: var(--brand);
 }
 .taskDrawer {
   position: fixed;
@@ -315,19 +375,29 @@
   height: 100dvh;
   overflow: auto;
   overscroll-behavior: contain;
-  width: min(535px, 100vw);
+  width: min(540px, 100vw);
   z-index: 30;
-  padding: 32px;
+  padding: 28px 32px;
   background: var(--surface);
-  box-shadow: -8px 0 50px #1118331a;
+  border-left: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
 .taskDrawer .closeDrawer {
   position: absolute;
   right: 18px;
-  top: 22px;
-  padding: 8px;
+  top: 20px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--round-sm);
+  color: var(--muted);
+}
+.taskDrawer .closeDrawer:hover {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 .taskDrawer label {
   font-weight: 550;
@@ -370,11 +440,11 @@
   overflow: auto;
 }
 .note {
-  margin: 14px 0;
+  margin: 12px 0;
   padding: 14px;
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--round-sm);
   white-space: pre-wrap;
 }
 .linkedTask {
@@ -395,14 +465,11 @@
 }
 .projectCatalog .panel {
   display: grid;
-  gap: 18px;
-  transition:
-    box-shadow 0.18s,
-    border-color 0.18s;
+  gap: 14px;
+  transition: border-color 0.15s ease;
 }
 .projectCatalog .panel:hover {
   border-color: var(--brand);
-  box-shadow: 0 5px 18px #1412320e;
 }
 .projectCatalog h2 {
   font-size: 18px;
@@ -427,11 +494,11 @@ progress::-webkit-progress-value {
 }
 .projectIcon {
   background: var(--brand);
-  height: 40px;
-  width: 40px;
+  height: 38px;
+  width: 38px;
   justify-content: center;
-  border-radius: 10px;
-  color: #fff;
+  border-radius: var(--round-sm);
+  color: var(--brand-ink);
   flex-shrink: 0;
 }
 .projectTabs {
@@ -444,11 +511,12 @@ progress::-webkit-progress-value {
   padding: 12px 0;
   color: var(--muted);
   border-bottom: 2px solid transparent;
-  font-weight: 560;
+  font-weight: 550;
 }
 .projectTabs button[aria-pressed='true'] {
   border-color: var(--brand);
-  color: var(--link);
+  color: var(--ink);
+  font-weight: 600;
 }
 .workspace input[type='color'] {
   height: 44px;
@@ -459,6 +527,9 @@ progress::-webkit-progress-value {
   grid-template-columns: repeat(7, minmax(110px, 1fr));
   overflow: auto;
   margin-top: 16px;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-radius: var(--round-sm);
 }
 .calendarGrid > div {
   padding: 8px;
@@ -467,16 +538,17 @@ progress::-webkit-progress-value {
   border-right: 1px solid var(--line);
 }
 .calendarGrid .today {
-  background: var(--bg);
+  background: var(--soft);
   box-shadow: inset 0 0 0 1px var(--brand);
 }
 .calendarGrid button {
   font-size: 12px;
-  padding: 5px;
+  padding: 4px 6px;
   text-align: left;
-  background: var(--soft);
-  color: var(--link);
-  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -572,4 +644,25 @@ progress::-webkit-progress-value {
 
 .connection.fallback::before {
   background: var(--warning);
+}
+
+.calendarGrid.agenda {
+  display: block;
+}
+.calendarGrid.agenda > div {
+  min-height: 0;
+  border-right: none;
+  padding: 12px 0;
+}
+.calendarGrid button[data-kind='Project'] {
+  border-left: 3px solid var(--brand);
+}
+.calendarGrid button[data-kind='Milestone'] {
+  border-left: 3px solid var(--warning);
+}
+.calendarGrid button[data-late='true'] {
+  color: var(--danger);
+}
+.calendarGrid button:hover {
+  text-decoration: underline;
 }

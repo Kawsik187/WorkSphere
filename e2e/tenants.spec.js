@@ -43,8 +43,8 @@ test('onboard, switch, accept an invitation, verify RBAC, change role and remove
   await page.getByLabel('Project name').fill('Redesign onboarding')
   await page.getByLabel('Project template').selectOption('Software development')
   await click(page, 'Create project')
-  await expect(page.getByText('Redesign onboarding')).toBeVisible()
-  await page.getByText('Redesign onboarding').click()
+  await expect(page.getByText('Redesign onboarding', { exact: true })).toBeVisible()
+  await page.getByText('Redesign onboarding', { exact: true }).click()
   await expect(page.getByText('Plan sprint')).toBeVisible()
   await page.getByLabel('Switch workspace').selectOption('+')
   await page.getByLabel('Organization name').fill('CreativeLabs Studio')
@@ -54,7 +54,7 @@ test('onboard, switch, accept an invitation, verify RBAC, change role and remove
   await click(page, 'Skip for now')
   await expect(page.getByText('No projects available yet.')).toBeVisible()
   await page.getByLabel('Switch workspace').selectOption('technova-solutions')
-  await expect(page.getByText('Redesign onboarding')).toBeVisible()
+  await expect(page.getByText('Redesign onboarding', { exact: true })).toBeVisible()
   const other = await browser.newContext({
     baseURL: 'http://localhost:4175',
     viewport: { width: 375, height: 820 },
@@ -65,7 +65,7 @@ test('onboard, switch, accept an invitation, verify RBAC, change role and remove
   await register(employee, 'employee')
   await expect(button(employee, 'Join workspace')).toBeVisible()
   await click(employee, 'Join workspace')
-  await expect(employee.getByText('Redesign onboarding')).toBeVisible()
+  await expect(employee.getByText('Redesign onboarding', { exact: true })).toBeVisible()
   expect(await employee.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
   )
@@ -76,9 +76,10 @@ test('onboard, switch, accept an invitation, verify RBAC, change role and remove
   await employee.goto('/app/technova-solutions/settings')
   await expect(employee.getByText(/403/)).toBeVisible()
   await page.reload()
-  await expect(page.getByText('Hari Kumar')).toBeVisible()
+  await expect(page.getByText('2 members in all')).toBeVisible()
   await page.screenshot({ path: 'docs/screenshots/workspace.png' })
-  await page.getByRole('link', { name: 'Manage', exact: true }).click()
+  await page.getByRole('link', { name: 'Team', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Hari Kumar' })).toBeVisible()
   await click(page, 'Change role')
   await page.getByLabel('New role').selectOption('Manager')
   await click(page, 'Confirm')

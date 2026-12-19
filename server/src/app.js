@@ -1,17 +1,28 @@
 import { router as tenants } from './routes/tenants.js'
+import { admin } from './routes/admin.js'
 import { spec } from './docs/openapi.js'
 import express from 'express'
 import helmet from 'helmet'
 import mongoose from 'mongoose'
 import { z } from 'zod'
 import { router } from './routes/auth.js'
-import { env, log } from './config/index.js'
+import { env, log, plans } from './config/index.js'
 import { ok, reject } from './utils/http.js'
+import { webhook } from './services/billing.js'
 export const app = express()
 app.disable('x-powered-by')
+app.set('trust proxy', env.TRUST_PROXY_HOPS)
 app.use(helmet())
-app.use((req, res, next) => {
+app.use((_req, res, next) => {
   res.set('Cache-Control', 'no-store')
+  next()
+})
+app.post(
+  '/api/v1/webhooks/stripe',
+  express.raw({ type: 'application/json', limit: '256kb' }),
+  async (req, res) => ok(res, await webhook(req.body, req.get('stripe-signature'))),
+)
+app.use((req, res, next) => {
   const origin = req.get('origin')
   if (origin && origin !== env.CLIENT_URL) reject(403, 'Invalid origin.', 'ORIGIN')
   if (
@@ -30,14 +41,24 @@ app.use((req, res, next) => {
 })
 app.use(express.json({ limit: '32kb' }))
 app.get('/api/v1/openapi.json', (_req, res) => res.json(spec))
+app.get('/api/v1/plans', (req, res) => ok(res, plans))
 app.get('/api/v1/health', (req, res) => ok(res, { status: 'up' }))
 app.get('/api/v1/ready', async (req, res) => {
+  const jobs = app.locals.jobs
+  if (app.locals.draining || (jobs?.redis && !jobs.ready()))
+    reject(503, 'Service unavailable.')
   if (mongoose.connection.readyState !== 1) reject(503, 'Database unavailable.')
-  await mongoose.connection.db.admin().ping()
+  try {
+    const hello = await mongoose.connection.db.admin().command({ hello: 1 }, { timeoutMS: 2500 })
+    if (!hello.isWritablePrimary) throw Error()
+  } catch {
+    reject(503, 'Database unavailable.')
+  }
   ok(res, { status: 'ready' })
 })
 app.use('/api/v1/auth', router)
 app.use('/api/v1/tenants', tenants)
+app.use('/api/v1/admin', admin)
 app.use(() => reject(404, 'Page not found.', 'NOT_FOUND'))
 app.use((err, req, res, _next) => {
   let { status = 500, message, errorCode = 'INTERNAL_ERROR' } = err

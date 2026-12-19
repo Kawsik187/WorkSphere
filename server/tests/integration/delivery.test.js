@@ -142,7 +142,7 @@ it('stores comments, validates mentions and records activity', async () => {
   await post(path, { content: 'Check this', mentions: [uid('outside')] }, 'worker').expect(400)
   await post(path, { content: 'Check this', mentions: [uid('lead')] }, 'worker').expect(201)
   expect((await get(path)).body.data[0].content).toBe('Check this')
-  expect(await a.notifications.count({ userId: uid('lead') })).toBe(1)
+  expect(await a.notifications.count({ userId: uid('lead'), type: 'mention' })).toBe(1)
   expect((await get('first/projects/' + p + '/activity')).body.data[0].action).toBe(
     'comment.created',
   )
@@ -166,6 +166,14 @@ it('limits calendar, search and mentions to readable records', async () => {
   expect((await get('first/search?q=secret', 'worker')).body.data.results).toEqual([])
   expect((await get('first/search?q=secret', 'lead')).body.data.results).toHaveLength(2)
   expect((await get('first/search?q=Unrelated')).body.data.results).toEqual([])
+  const hidden = await a.notifications.create({
+    userId: uid('worker'),
+    projectId: privateId,
+    type: 'mention',
+    deduplicationKey: 'private-mention-check',
+  })
+  await patch('first/mentions/' + hidden._id, {}, 'worker').expect(200)
+  expect((await a.notifications.one({ _id: hidden._id })).isRead).toBe(false)
   const mention = (await get('first/mentions')).body.data[0]
   await patch('first/mentions/' + mention._id, {}, 'worker').expect(200)
   expect((await get('first/mentions')).body.data[0].isRead).toBe(false)

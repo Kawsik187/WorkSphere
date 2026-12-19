@@ -1,6 +1,8 @@
 import { Tenant } from '../models/index.js'
+import { sendNotice } from './notifications.js'
 import { visibleProjects } from '../policies/access.js'
-import { audit, capacity, conflict, missing } from './tenants.js'
+import { enforce } from './entitlements.js'
+import { audit, conflict, missing } from './tenants.js'
 import { reject } from '../utils/http.js'
 const templates = {
   'Software development': ['Plan sprint', 'Implement feature', 'Review and test'],
@@ -10,7 +12,8 @@ const templates = {
   'Startup operations': ['Define milestones', 'Assign responsibilities', 'Review progress'],
   'Blank project': [],
 }
-export const projects = (ctx) => ctx.db.projects.list(visibleProjects(ctx.user._id), '-tenantId')
+export const projects = (ctx, fields = '-tenantId') =>
+  ctx.db.projects.list(visibleProjects(ctx.user._id), fields, { limit: 5000 })
 export async function project(ctx, id) {
   const row = await ctx.db.projects.one({ _id: id, ...visibleProjects(ctx.user._id) }, '-tenantId')
   if (!row) missing()
@@ -42,6 +45,12 @@ export async function access(ctx, { memberIds, visibility }, id) {
     { $unset: { assigneeId: 1 }, $inc: { version: 1 } },
   )
   await audit(ctx, 'project.access', 'project', id)
+  await ctx.db.activity.create({
+    projectId: id,
+    userId: ctx.user._id,
+    action: 'project.access',
+    summary: 'Updated project team and access',
+  })
   return project(ctx, id)
 }
 export async function progress(ctx, { step }) {
@@ -52,8 +61,7 @@ export async function progress(ctx, { step }) {
 }
 export async function createProject(ctx, { template, ...data }) {
   const { db, user, tenant } = ctx
-  const { count, limit } = await capacity(db, 'projects')
-  if (count >= limit) conflict('Active project limit reached.')
+  await enforce(db, 'projects')
   checkDates(data)
   if (data.managerId) await checkManager(ctx, data.managerId)
   const memberIds = await checkedMembers(ctx, [...data.memberIds, data.managerId || user._id])
@@ -61,7 +69,7 @@ export async function createProject(ctx, { template, ...data }) {
   const updated = await Tenant.findOneAndUpdate(
     { _id: tenant._id },
     { $inc: { counter: titles.length } },
-    { new: true },
+    { returnDocument: 'after' },
   )
   const row = await db.projects.create({
     ...data,
@@ -89,7 +97,7 @@ export async function createProject(ctx, { template, ...data }) {
     projectId: row._id,
     userId: user._id,
     action: 'project.created',
-    summary: 'Created ' + row.name,
+    summary: 'Created project',
   })
   return project(ctx, row._id)
 }
@@ -108,8 +116,7 @@ export async function editProject(ctx, data, id) {
   checkDates({ ...current, ...data })
   if (current.status === 'Archived') {
     if (!data.status || data.status === 'Archived') conflict('Restore this project first.')
-    const { count, limit } = await capacity(ctx.db, 'projects')
-    if (count >= limit) conflict('Active project limit reached.')
+    await enforce(ctx.db, 'projects')
     data.archivedAt = null
   }
   if (data.managerId) {
@@ -125,11 +132,27 @@ export async function editProject(ctx, data, id) {
         ? 'project.restored'
         : 'project.updated'
   await audit(ctx, action, 'project', id)
+  for (const userId of current.memberIds.filter((id) => id !== ctx.user._id))
+    await sendNotice(ctx, {
+      userId,
+      projectId: id,
+      resourceType: 'project',
+      resourceId: id,
+      type: 'project',
+      priority: 'General',
+      title: 'Project updates',
+      deduplicationKey: 'project:' + id + ':' + new Date().toISOString().slice(0, 10),
+    })
   await ctx.db.activity.create({
     projectId: id,
     userId: ctx.user._id,
     action,
-    summary: action.split('.')[1] + ' · ' + (data.name || current.name),
+    summary:
+      data.status && data.status !== current.status
+        ? 'Changed project status to ' + data.status
+        : data.milestones && JSON.stringify(data.milestones) !== JSON.stringify(current.milestones)
+          ? 'Updated milestones'
+          : 'Updated project details',
   })
   return project(ctx, id)
 }

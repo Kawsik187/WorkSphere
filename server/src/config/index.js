@@ -10,7 +10,8 @@ export const prod = process.env.NODE_ENV === 'production'
 const key = z.string().min(32)
 const parsed = z
   .object({
-    PORT: z.coerce.number().int().positive().default(4100),
+    PORT: z.coerce.number().int().positive().max(65535).default(4100),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(1).default(0),
     CLIENT_URL: z.url().default('http://localhost:5173'),
     MONGODB_URI: z
       .string()
@@ -25,6 +26,14 @@ const parsed = z
     UPLOAD_DIRECTORY: z.string().default('.local/uploads'),
     STORAGE_DRIVER: z.literal('local').default('local'),
     STRIPE_SECRET_KEY: z.string().startsWith('sk_test_').optional(),
+    REDIS_URL: z
+      .string()
+      .url()
+      .regex(/^rediss?:\/\//)
+      .optional(),
+    JOB_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
+    ENTERPRISE_MEMBERS: z.coerce.number().int().min(50).max(500).default(500),
+    ENTERPRISE_PROJECTS: z.coerce.number().int().min(50).max(500).default(500),
   })
   .passthrough()
   .safeParse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v)))
@@ -36,15 +45,36 @@ if (
   !(ms(env.ACCESS_TOKEN_EXPIRY) >= 1000 && ms(env.ACCESS_TOKEN_EXPIRY) <= 3600000) ||
   !(ms(env.REFRESH_TOKEN_EXPIRY) > ms(env.ACCESS_TOKEN_EXPIRY)) ||
   env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET ||
+  (prod && (!env.REDIS_URL || env.ENABLE_DEMO_MODE === 'true')) ||
   (prod &&
     (!env.CLIENT_URL.startsWith('https://') || !env.SMTP_HOST || !process.env.MONGODB_URI)) ||
   (env.STRIPE_SECRET_KEY &&
-    !(env.STRIPE_WEBHOOK_SECRET && env.STRIPE_PRO_PRICE_ID && env.STRIPE_ENTERPRISE_PRICE_ID))
+    !(
+      env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_') &&
+      env.STRIPE_PRO_PRICE_ID?.startsWith('price_') &&
+      env.STRIPE_ENTERPRISE_PRICE_ID?.startsWith('price_') &&
+      env.STRIPE_PRO_PRICE_ID !== env.STRIPE_ENTERPRISE_PRICE_ID
+    ))
 )
   throw Error('Invalid environment')
 export const demo = !prod && env.ENABLE_DEMO_MODE === 'true'
+const basic = ['Kanban', 'Basic analytics', 'Security Center']
+const pro = [
+  ...basic,
+  'Recommendations',
+  'Advanced analytics',
+  'Workload',
+  'Risk detection',
+  'Automations',
+]
 export const plans = {
-  Free: { price: 0, members: 5, projects: 3, rules: 0 },
-  Pro: { price: 499, members: 50, projects: 50, rules: 20 },
-  Enterprise: { price: 1499, members: 500, projects: 500, rules: 200 },
+  Free: { price: 0, members: 5, projects: 3, rules: 0, features: basic },
+  Pro: { price: 1999, members: 50, projects: 50, rules: 20, features: pro },
+  Enterprise: {
+    price: 9999,
+    members: env.ENTERPRISE_MEMBERS,
+    projects: env.ENTERPRISE_PROJECTS,
+    rules: 200,
+    features: [...pro, 'Branding', 'Advanced audit filters', 'Extended reporting'],
+  },
 }

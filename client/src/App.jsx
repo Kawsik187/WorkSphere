@@ -6,6 +6,7 @@ import Landing from './pages/Landing'
 const Auth = lazy(() => import('./features/auth/Auth'))
 const Workspace = lazy(() => import('./features/workspaces/Workspace'))
 const Account = lazy(() => import('./pages/Account'))
+const Admin = lazy(() => import('./features/saas/Admin'))
 const loading = (
   <div role="status" className="center animate-pulse">
     Opening WorkSphere…
@@ -55,6 +56,15 @@ export default function App() {
           <Route path="/app" element={<Protected />} />
           <Route path="/app/sessions" element={<Protected />} />
           <Route path="/app/security" element={<Protected />} />
+          <Route
+            path="/admin/:section"
+            element={
+              <Protected>
+                <Admin />
+              </Protected>
+            }
+          />
+          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           {[
             '/workspaces',
             '/onboarding',

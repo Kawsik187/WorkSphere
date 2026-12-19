@@ -1,4 +1,6 @@
+import { sendNotice } from './notifications.js'
 import { Tenant } from '../models/index.js'
+import { run } from './automations.js'
 import { project, projects, checkDates } from './projects.js'
 import { audit, missing, conflict } from './tenants.js'
 import { reject } from '../utils/http.js'
@@ -19,7 +21,7 @@ export async function timeline(ctx, id) {
 export async function listTasks(ctx, id, { after = 0 } = {}) {
   const projectId = id
     ? (await project(ctx, id))._id
-    : { $in: (await projects(ctx)).map((p) => p._id) }
+    : { $in: (await projects(ctx, '_id')).map((p) => p._id) }
   return ctx.db.tasks.list({ projectId, taskNumber: { $gt: after } }, publicFields, {
     limit: 500,
     sort: { taskNumber: 1 },
@@ -81,6 +83,38 @@ async function appendPosition(ctx, projectId, status) {
   })
   return (tail?.position ?? -1) + 1
 }
+async function transitions(ctx, parent, saved, before) {
+  const key = saved._id + ':' + saved.version
+  if (!before) await run(ctx, 'created', parent, saved, key)
+  if (saved.assigneeId && saved.assigneeId !== before?.assigneeId) {
+    await sendNotice(ctx, {
+      userId: saved.assigneeId,
+      projectId: parent._id,
+      resourceType: 'task',
+      resourceId: saved._id,
+      type: 'assignment',
+      priority: 'Important',
+      title: 'Assigned to you · #' + saved.taskNumber,
+      deduplicationKey: 'assignment:' + key,
+    })
+    await run(ctx, 'assigned', parent, saved, key)
+  }
+  if (before && saved.status !== before.status) {
+    for (const userId of parent.memberIds.filter((id) => id !== ctx.user._id)) {
+      await sendNotice(ctx, {
+        userId,
+        projectId: parent._id,
+        resourceType: 'project',
+        resourceId: parent._id,
+        type: 'summary',
+        priority: 'General',
+        title: 'Task status updates',
+        deduplicationKey: 'summary:' + parent._id + ':' + new Date().toISOString().slice(0, 10),
+      })
+    }
+    await run(ctx, 'status', parent, saved, key)
+  }
+}
 export async function create(ctx, data, id) {
   const projectId = id || data.projectId
   const parent = await project(ctx, projectId)
@@ -90,7 +124,7 @@ export async function create(ctx, data, id) {
   const tenant = await Tenant.findOneAndUpdate(
     { _id: ctx.tenant._id },
     { $inc: { counter: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   )
   row.taskNumber = tenant.counter
   row.position = await appendPosition(ctx, projectId, row.status)
@@ -105,6 +139,7 @@ export async function create(ctx, data, id) {
   )
   if (saved.assigneeId)
     await audit(ctx, 'task.assigned', 'task', saved._id, { assigneeId: saved.assigneeId })
+  await transitions(ctx, parent, saved)
   return getTask(ctx, saved._id)
 }
 async function orderedPosition(ctx, item, status, beforeId) {
@@ -149,8 +184,16 @@ export async function edit(ctx, { version, beforeId, ...data }, id, moving = fal
     { $set: data, $inc: { version: 1 } },
   )
   if (!saved) conflict('This task was edited in another session.')
-  if (saved.assigneeId !== item.assigneeId)
+  if (saved.assigneeId !== item.assigneeId) {
     await audit(ctx, 'task.assigned', 'task', id, { assigneeId: saved.assigneeId })
+    await activity(
+      ctx,
+      item.projectId,
+      'task.assigned',
+      '#' + item.taskNumber + (saved.assigneeId ? ' · Changed assignee' : ' · Unassigned'),
+      id,
+    )
+  }
   await activity(
     ctx,
     item.projectId,
@@ -165,6 +208,7 @@ export async function edit(ctx, { version, beforeId, ...data }, id, moving = fal
           : saved.title),
     id,
   )
+  await transitions(ctx, parent, saved, item)
   return getTask(ctx, id)
 }
 export async function remove(ctx, { version }, id) {
@@ -211,7 +255,7 @@ export async function comment(ctx, data, id) {
   })
   await ctx.db.tasks.update({ _id: id }, { $inc: { commentCount: 1 } })
   for (const userId of mentions)
-    await ctx.db.notifications.create({
+    await sendNotice(ctx, {
       userId,
       projectId: item.projectId,
       resourceType: 'task',

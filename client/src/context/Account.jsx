@@ -30,8 +30,10 @@ export function Provider({ children }) {
     client.setQueryData(['identity'], value)
   }
   function clear() {
+    client.cancelQueries({ queryKey: ['identity'] })
     setAccess(null)
     update(null)
+    client.removeQueries({ queryKey: ['platform'] })
     client.removeQueries({ queryKey: ['sessions'] })
     client.removeQueries({ queryKey: ['workspace'] })
   }
@@ -41,6 +43,7 @@ export function Provider({ children }) {
     localStorage.setItem('logout', Date.now())
   }
   function signIn(data) {
+    client.cancelQueries({ queryKey: ['identity'] })
     setAccess(data.accessToken, data.user._id)
     update(data.user)
   }

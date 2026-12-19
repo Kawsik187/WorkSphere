@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowRight, Check, Building2, Plus, FolderKanban } from 'lucide-react'
+import { ArrowRight, Check, Building2, Plus } from 'lucide-react'
 import { Logo, Modal } from '../../components/ui'
 import { useAuth } from '../../context/Account'
 import { api } from '../../services/api'
 import { Action, useSpace, useWrite, pathTo } from './context'
 
 export function Gate({ invitation, slug }) {
+  const { state } = useLocation()
   const { user, signOut, update } = useAuth(),
     navigate = useNavigate(),
     write = useWrite()
@@ -36,7 +37,14 @@ export function Gate({ invitation, slug }) {
           </>
         ) : !user.isEmailVerified ? (
           <>
-            <p>Open the verification email for {user.email}, then return here.</p>
+            {state?.deliveryFailed ? (
+              <p role="alert" className="error">
+                Your account was created, but we couldn't send the verification email. Use Account
+                &amp; resend link to try again.
+              </p>
+            ) : (
+              <p>Open the verification email for {user.email}, then return here.</p>
+            )}
             {__LOCAL_MAIL__ && <small>Development inbox · .local/mail</small>}
             <Action
               label="Continue after verification"
@@ -200,7 +208,7 @@ export function Directory({ list }) {
             <span className="avatar">{t.name[0].toUpperCase()}</span>
             <div className="grow min-w-0">
               <h2>{t.name}</h2>
-              <small>/{t.slug}</small>
+              <small className="font-mono">/{t.slug}</small>
             </div>
             <span className="role">{t.role}</span>
             <ArrowRight />
@@ -400,6 +408,22 @@ export function Settings() {
           }}
         >
           <OrganizationFields tenant={space} />
+          {space.features.includes('Branding') && (
+            <div className="pair">
+              <label>
+                Workspace initials
+                <input name="logo" maxLength={4} defaultValue={space.logo || ''} />
+              </label>
+              <label>
+                Brand color
+                <input
+                  type="color"
+                  name="brandColor"
+                  defaultValue={space.brandColor || '#c2410c'}
+                />
+              </label>
+            </div>
+          )}
         </Action>
       </section>
       <section className="panel mt-5">
@@ -456,52 +480,5 @@ export function Settings() {
         </Modal>
       )}
     </>
-  )
-}
-export function ProjectList() {
-  const { projects, base, can } = useSpace()
-  const [add, set] = useState(false)
-  const navigate = useNavigate()
-  return (
-    <section className="panel">
-      <div className="spread">
-        <h2>Projects</h2>
-        {can('projects.manage') && (
-          <button className="btn" onClick={() => set(true)}>
-            <Plus />
-            New project
-          </button>
-        )}
-      </div>
-      {!projects.length ? (
-        <p className="muted mt-6">No projects available yet.</p>
-      ) : (
-        projects.map((p) => (
-          <button
-            className="spaceChoice projectLink"
-            key={p._id}
-            onClick={() => navigate('/app' + base + '/projects/' + p._id)}
-          >
-            <FolderKanban />
-            <div className="grow">
-              <b>{p.name}</b>
-              <small>
-                {p.tags[0]} · {p.visibility}
-              </small>
-            </div>
-            <ArrowRight />
-          </button>
-        ))
-      )}
-      {add && (
-        <Modal
-          close={() => set(false)}
-          title="Create a project"
-          description="Choose who can see this project."
-        >
-          <ProjectForm done={() => set(false)} />
-        </Modal>
-      )}
-    </section>
   )
 }

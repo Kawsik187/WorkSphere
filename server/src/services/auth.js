@@ -1,3 +1,4 @@
+import { security } from './notifications.js'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcrypt'
 import ms from 'ms'
@@ -7,11 +8,18 @@ import { env, random, hash } from '../config/index.js'
 import { mail } from './mail.js'
 import { reject } from '../utils/http.js'
 
-const safe = 'name email bio preferences isEmailVerified globalRole createdAt lastLoginAt'
+const safe = 'name email bio dateOfBirth phone preferences isEmailVerified globalRole createdAt lastLoginAt'
 const dummy = bcrypt.hashSync(random(), 12)
 const expires = () => new Date(Date.now() + ms(env.REFRESH_TOKEN_EXPIRY))
-export const record = (action, actorId, severity = 'info') =>
-  Event.create({ action, actorId, severity })
+export async function record(action, actorId, severity = 'info') {
+  const event = await Event.create({ action, actorId, severity })
+  if (
+    actorId &&
+    ['password.changed', 'reset-password', 'refresh.rejected', 'session.revoked'].includes(action)
+  )
+    await security(event)
+  return event
+}
 const invalid = () => reject(401, 'Please sign in again.', 'INVALID_SESSION')
 function claims(token, refresh = false) {
   try {
@@ -34,11 +42,11 @@ function sign(userId, sid, refresh = false) {
   })
 }
 export async function authorize(token) {
-  const { sub, sid } = claims(token)
+  const { sub, sid, exp } = claims(token)
   if (!(await Session.exists({ _id: sid, userId: sub, expires: { $gt: new Date() } }))) invalid()
   const user = await User.findOne({ _id: sub, status: 'active' }, safe).lean()
   if (!user) invalid()
-  return { user, sid }
+  return { user, sid, exp }
 }
 async function issue(userId, sid, refreshToken) {
   const user = await User.findOne({ _id: userId, status: 'active' }, safe).lean()
@@ -84,7 +92,7 @@ async function link(user, type) {
       expires: new Date(Date.now() + ttl * 60000),
     })
   })
-  await mail(
+  return mail(
     user.email,
     verify ? 'Verify your WorkSphere email' : 'Reset your WorkSphere password',
     (verify ? 'Confirm your email within 24 hours' : 'Choose a new password within 30 minutes') +
@@ -106,8 +114,8 @@ export async function register({ name, email, password }, agent) {
     globalRole: 'User',
   })
   await record('registered', user.id)
-  await link(user, 'verify-email')
-  return start(user, agent)
+  const delivery = await link(user, 'verify-email')
+  return { ...(await start(user, agent)), verificationSent: delivery !== false }
 }
 async function start(user, agent) {
   const sid = randomUUID(),
@@ -146,7 +154,10 @@ export async function forgot({ email }) {
   if (user) await link(user, 'reset-password')
 }
 export async function resend(user) {
-  if (!user.isEmailVerified) await link(user, 'verify-email')
+  if (user.isEmailVerified) return { verified: true }
+  if ((await link(user, 'verify-email')) === false)
+    reject(503, 'Unable to send verification email. Please try again later.', 'MAIL_UNAVAILABLE')
+  return { verified: false }
 }
 export async function consume({ token, password }) {
   const type = password ? 'reset-password' : 'verify-email'
@@ -187,11 +198,18 @@ export async function change(userId, { currentPassword, password }) {
     await record('password.changed', userId)
   })
 }
-export async function profile(userId, { name, bio, theme, timezone }) {
+export async function profile(userId, { name, bio, dateOfBirth, phone, theme, timezone }) {
   return User.findByIdAndUpdate(
     userId,
-    { name, bio, 'preferences.theme': theme, 'preferences.timezone': timezone },
-    { new: true },
+    {
+      name,
+      bio,
+      ...(dateOfBirth !== undefined && { dateOfBirth: dateOfBirth || null }),
+      ...(phone !== undefined && { phone: phone || null }),
+      'preferences.theme': theme,
+      'preferences.timezone': timezone,
+    },
+    { returnDocument: 'after' },
   ).select(safe)
 }
 export async function sessions(userId, sid) {

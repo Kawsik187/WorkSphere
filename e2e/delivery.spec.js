@@ -64,9 +64,9 @@ test('project setup, board persistence, live employee collaboration and file acc
   test.setTimeout(90000)
   page.setDefaultTimeout(8000)
   page.on('pageerror', (err) => console.error(err.message))
+  const failures = []
   page.on('response', (r) => {
-    if (r.status() >= 400 && r.url().includes('/tenants/'))
-      console.log('Failure', r.status(), r.url())
+    if (r.status() >= 400 && r.url().includes('/tenants/')) failures.push([r.status(), r.url()])
   })
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, 'Priya')
@@ -197,6 +197,16 @@ test('project setup, board persistence, live employee collaboration and file acc
   await page.screenshot({ path: 'docs/screenshots/board-mobile.png' })
   await page.goto('/app/meridian/calendar')
   await expect(page.getByLabel('Calendar view')).toBeVisible()
+  const week = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    const dates = url.searchParams
+    return (
+      url.pathname.endsWith('/calendar') &&
+      Date.parse(dates.get('to')) - Date.parse(dates.get('from')) === 6 * 86400000
+    )
+  })
   await page.getByLabel('Calendar view').selectOption('Week')
+  expect((await week).status()).toBe(200)
   await fits(page)
+  expect(failures).toEqual([])
 })

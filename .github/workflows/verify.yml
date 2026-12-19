@@ -1,0 +1,45 @@
+name: Verify WorkSphere
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      TEST_REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npx playwright install --with-deps chromium
+      - name: Start test replica set
+        run: |
+          docker run -d --name mongo --network host mongo:8.0 mongod --port 27081 --bind_ip 127.0.0.1 --replSet rs0
+          mongo() { docker exec mongo mongosh --quiet --port 27081 --eval "$1"; }
+          timeout 60 bash -c 'until docker exec mongo mongosh --quiet --port 27081 --eval "db.adminCommand({ping:1})"; do sleep 1; done'
+          mongo 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27081"}]})'
+          mongo 'assert.soon(() => db.hello().isWritablePrimary)'
+      - run: npm test -- --coverage
+      - run: npm run test:e2e
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:deploy

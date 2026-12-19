@@ -30,7 +30,11 @@ export function repository(tenantId) {
         count: (q = {}) => M.countDocuments(scope(q)).exec(),
         create: async (data) => (await M.create(scope(data))).toObject(),
         update: (q, data, upsert = false) =>
-          M.findOneAndUpdate(scope(q), mutation(data), { new: true, upsert, runValidators: true })
+          M.findOneAndUpdate(scope(q), mutation(data), {
+            returnDocument: 'after',
+            upsert,
+            runValidators: true,
+          })
             .lean()
             .exec(),
         many: (q, data) => M.updateMany(scope(q), mutation(data), { runValidators: true }).exec(),

@@ -22,7 +22,7 @@ function Progress({ rows }) {
   const done = rows.filter((t) => t.status === 'Completed').length
   return (
     <div className="projectProgress">
-      <small>
+      <small className="font-mono">
         {done} of {rows.length} tasks completed
       </small>
       <progress max={rows.length || 1} value={done} />
@@ -188,7 +188,7 @@ function Details({ p, save }) {
           </label>
           <label>
             Color
-            <input type="color" name="color" defaultValue={p.color || '#6366f1'} />
+            <input type="color" name="color" defaultValue={p.color || '#c2410c'} />
           </label>
         </div>
       </Action>

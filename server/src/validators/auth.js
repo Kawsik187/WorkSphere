@@ -30,6 +30,18 @@ export const schemas = {
   profile: z.strictObject({
     name,
     bio: z.string().trim().max(500),
+    dateOfBirth: z
+      .union([z.iso.date(), z.literal('')])
+      .refine((d) => !d || d <= new Date().toISOString().slice(0, 10), 'Choose a valid date of birth')
+      .optional()
+      .nullable(),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^[+\d\s().-]*$/, 'Use digits, spaces, +, -, or parentheses')
+      .optional()
+      .nullable(),
     theme: z.enum(['light', 'dark', 'system']),
     timezone: z
       .string()

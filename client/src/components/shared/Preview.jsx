@@ -23,6 +23,7 @@ import {
   ArrowDown,
 } from 'lucide-react'
 import { Modal } from '../ui'
+
 const columns = ['To Do', 'In Progress', 'In Review', 'Completed']
 const people = ['Priya', 'Hari', 'Kumar', 'Raj']
 const cards = [
@@ -49,6 +50,7 @@ const tabs = [
   ['List', List],
   ['Calendar', CalendarDays],
 ]
+
 function Avatar({ id }) {
   return (
     <span title={people[id]} className={'face f' + id}>
@@ -57,6 +59,7 @@ function Avatar({ id }) {
     </span>
   )
 }
+
 export default function Preview() {
   const [tasks, setTasks] = useState(cards),
     [tab, setTab] = useState('Board'),
@@ -64,6 +67,7 @@ export default function Preview() {
     [edit, setEdit] = useState(null),
     [menu, setMenu] = useState(false)
   const visible = tasks.filter((t) => filter === 'All' || people[t.person] === filter)
+
   function save(e) {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.target))
@@ -75,6 +79,7 @@ export default function Preview() {
     setEdit(null)
     setFilter('All')
   }
+
   function add(status = 0) {
     setEdit({
       id: tasks.length,
@@ -86,26 +91,29 @@ export default function Preview() {
       files: 0,
     })
   }
+
   function card(task) {
     const Priority = [ArrowUp, Equal, ArrowDown][task.id % 3]
     return (
-      <button key={task.id} className="ticket" onClick={() => setEdit(task)}>
-        <span className="flex items-center justify-between">
+      <button type="button" key={task.id} className="ticket" onClick={() => setEdit(task)}>
+        <span className="flex items-center justify-between gap-2">
           <span className={'tag t' + tags.indexOf(task.tag)}>{task.tag}</span>
           <Priority className={'priority p' + (task.id % 3)} />
         </span>
         <strong>{task.title}</strong>
         <span className="ticketMeta">
-          <Avatar id={task.person} />
+          <span className="font-mono text-[11px] muted">WS-{task.id + 101}</span>
           <span className="grow" />
           <MessageSquare />
-          {task.comments}
+          <span className="font-mono">{task.comments}</span>
           <Paperclip />
-          {task.files}
+          <span className="font-mono">{task.files}</span>
+          <Avatar id={task.person} />
         </span>
       </button>
     )
   }
+
   return (
     <section id="product" className="preview" aria-label="Interactive sample board">
       <aside>
@@ -147,19 +155,29 @@ export default function Preview() {
               <Avatar id={id} key={name} />
             ))}
           </div>
-          <button className="btn primary" onClick={() => add()}>
+          <button type="button" className="btn primary" onClick={() => add()}>
             <Plus />
             Add task
           </button>
         </div>
         <div className="tabs">
           {tabs.map(([name, Icon]) => (
-            <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
+            <button
+              type="button"
+              key={name}
+              aria-pressed={tab === name}
+              onClick={() => setTab(name)}
+            >
               <Icon />
               {name}
             </button>
           ))}
-          <button aria-expanded={menu} className="filter" onClick={() => setMenu(!menu)}>
+          <button
+            type="button"
+            aria-expanded={menu}
+            className="filter"
+            onClick={() => setMenu(!menu)}
+          >
             <SlidersHorizontal />
             {filter === 'All' ? 'Filter' : filter}
           </button>
@@ -167,6 +185,7 @@ export default function Preview() {
             <div className="filterMenu panel">
               {['All', ...people].map((name) => (
                 <button
+                  type="button"
                   key={name}
                   onClick={() => {
                     setFilter(name)
@@ -180,7 +199,7 @@ export default function Preview() {
           )}
         </div>
         {!visible.length ? (
-          <p className="p-8">No matching tasks. Try another filter.</p>
+          <p className="p-8 muted">No matching tasks. Try another filter.</p>
         ) : tab === 'Board' ? (
           <div className="board">
             {columns.map((name, i) => {
@@ -191,8 +210,12 @@ export default function Preview() {
                   <div className="colTitle">
                     <Icon />
                     {name}
-                    <span>{group.length}</span>
-                    <button aria-label={'Add task to ' + name} onClick={() => add(i)}>
+                    <span className="font-mono">{group.length}</span>
+                    <button
+                      type="button"
+                      aria-label={'Add task to ' + name}
+                      onClick={() => add(i)}
+                    >
                       <Plus />
                     </button>
                   </div>
@@ -204,10 +227,11 @@ export default function Preview() {
         ) : (
           <div className="list">
             {visible.map((t) => (
-              <button key={t.id} onClick={() => setEdit(t)}>
-                {tab === 'Calendar' && <b>May {t.id + 1}</b>}
-                <span className="grow">{t.title}</span>
-                {columns[t.status]}
+              <button type="button" key={t.id} onClick={() => setEdit(t)}>
+                {tab === 'Calendar' && <b className="font-mono">May {t.id + 1}</b>}
+                <span className="font-mono text-[11px] muted">WS-{t.id + 101}</span>
+                <span className="grow text-left">{t.title}</span>
+                <span className="muted">{columns[t.status]}</span>
                 <Avatar id={t.person} />
               </button>
             ))}
@@ -259,7 +283,9 @@ export default function Preview() {
                 ))}
               </select>
             </label>
-            <button className="btn primary">Save task</button>
+            <button type="submit" className="btn primary">
+              Save task
+            </button>
           </form>
         </Modal>
       )}

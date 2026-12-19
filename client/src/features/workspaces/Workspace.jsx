@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useNavigate, Link, NavLink, useLocation, useParams, Navigate } from 'react-router-dom'
 import {
+  Gauge,
+  ShieldAlert,
   LayoutDashboard,
   Users,
   Settings2,
@@ -8,10 +10,9 @@ import {
   FolderKanban,
   Menu,
   PanelLeft,
-  ArrowRight,
+  ChartNoAxesCombined,
   Plus,
   Building2,
-  LockKeyhole,
   CheckSquare,
   Columns3,
   CalendarDays,
@@ -21,61 +22,37 @@ import { toast } from 'sonner'
 import { Logo, Modal, Status } from '../../components/ui'
 import { useAuth } from '../../context/Account'
 import { Space, useData, useSpace, useWrite, Pending, Action, pathTo } from './context'
-import { Setup, Settings, Directory, Gate, ProjectList, Invite } from './Forms'
+import { Setup, Settings, Directory, Gate, Invite } from './Forms'
 import Team from './Team'
 import { Project, Projects } from '../projects/Projects'
 import { WorkProvider } from '../tasks/work'
 import { Tools, Calendar } from '../tasks/Discovery'
 import { MyTasks, Kanban } from '../tasks/Board'
 import './workspace.css'
+import { Notifications, Preferences } from '../intelligence/Notifications'
+import { Bell, SlidersHorizontal, Workflow } from 'lucide-react'
+import { CreditCard } from 'lucide-react'
+import Billing, { Locked } from '../saas/Billing'
+import Security from '../saas/Security'
+const Automations = lazy(() => import('../intelligence/Automations'))
+import '../intelligence/planning.css'
+const planning = () => import('../intelligence/Planning')
+const Workload = lazy(() => planning().then((m) => ({ default: m.Workload })))
+const Risks = lazy(() => planning().then((m) => ({ default: m.Risks })))
 
+const Insights = lazy(() => import('../analytics/Insights'))
 function Overview() {
-  const { space, people, can, projects } = useSpace()
   return (
-    <>
-      {space.step < 4 && (
-        <Link className="notice" to={pathTo(space.slug, 'setup')}>
-          <Building2 />
-          <span className="grow">Resume setup · Step {space.step} of 3</span>
-          <ArrowRight />
-        </Link>
-      )}
-      <div className="stats">
-        {[
-          [Users, 'Active members', space.usage.count + ' / ' + space.usage.limit],
-          [FolderKanban, 'Visible projects', projects.length],
-          [LockKeyhole, 'Your role', space.member.role],
-        ].map(([Icon, label, value]) => (
-          <section className="panel" key={label}>
-            <div className="row muted">
-              <Icon />
-              {label}
-            </div>
-            <h2>{value}</h2>
-          </section>
-        ))}
-      </div>
-      <div className="overviewGrid">
-        <ProjectList />
-        <section className="panel">
-          <div className="spread">
-            <h2>Team</h2>
-            <Link className="accent" to={pathTo(space.slug, 'team')}>
-              {can('members.manage') ? 'Manage' : 'View all'}
-            </Link>
-          </div>
-          {people.slice(0, 5).map((p) => (
-            <div key={p._id} className="spaceChoice">
-              <span className="avatar">{p.name?.[0]}</span>
-              <div>
-                <b>{p.name}</b>
-                <small>{p.role}</small>
-              </div>
-            </div>
-          ))}
-        </section>
-      </div>
-    </>
+    <Suspense fallback={<Pending />}>
+      <Insights />
+    </Suspense>
+  )
+}
+function Analytics() {
+  return (
+    <Suspense fallback={<Pending />}>
+      <Insights report />
+    </Suspense>
   )
 }
 function Profile() {
@@ -100,7 +77,7 @@ function Profile() {
                 .map((s) => s.trim())
                 .filter(Boolean),
               weeklyCapacityHours: +data.weeklyCapacityHours,
-              relevantExperience: +data.relevantExperience,
+              relevantExperience: data.relevantExperience === '' ? null : +data.relevantExperience,
             },
             'PATCH',
           )
@@ -145,8 +122,8 @@ function Profile() {
               min={0}
               max={80}
               step={0.5}
-              required
-              defaultValue={m.relevantExperience ?? 0}
+              placeholder="Unknown"
+              defaultValue={m.relevantExperience ?? ''}
             />
           </label>
         </div>
@@ -169,26 +146,65 @@ function Shell({ list, section, projectId }) {
     navigate = useNavigate()
   const { user, signOut } = useAuth()
   const [open, toggle] = useState(false),
-    [mini, collapse] = useState(false),
+    [mini, setMini] = useState(() => localStorage.getItem('sidebarMini') === '1'),
     [invite, setInvite] = useState(false)
+  const collapse = (next) => {
+    setMini(next)
+    localStorage.setItem('sidebarMini', next ? '1' : '0')
+  }
   const links = [
-    ['dashboard', 'Overview', LayoutDashboard, Overview],
-    ['tasks', 'My Tasks', CheckSquare, MyTasks],
-    ['projects', 'Projects', FolderKanban, Projects],
-    ['board', 'Kanban Board', Columns3, Kanban],
-    ['calendar', 'Calendar', CalendarDays, Calendar],
-    ['team', 'Team', Users, Team],
-    ['profile', 'My profile', UserRound, Profile],
+    ['dashboard', 'Overview', LayoutDashboard, Overview, 'Work'],
+    ['tasks', 'My Tasks', CheckSquare, MyTasks, 'Work'],
+    ['projects', 'Projects', FolderKanban, Projects, 'Work'],
+    ['board', 'Kanban Board', Columns3, Kanban, 'Work'],
+    ['calendar', 'Calendar', CalendarDays, Calendar, 'Work'],
+    ['workload', 'Workload', Gauge, space.features.includes('Workload') ? Workload : Locked, 'Intelligence'],
+    ['team', 'Team', Users, Team, 'Workspace'],
+    ['profile', 'My profile', UserRound, Profile, 'Personal'],
   ]
-  if (can('workspace.edit')) links.push(['settings', 'Settings', Settings2, Settings])
+  if (can('analytics.read'))
+    links.splice(5, 0, [
+      'analytics',
+      'Analytics',
+      ChartNoAxesCombined,
+      space.features.includes('Advanced analytics') ? Analytics : Locked,
+      'Intelligence',
+    ])
+  if (can('risks.read'))
+    links.splice(7, 0, [
+      'risks',
+      'Risk Center',
+      ShieldAlert,
+      space.features.includes('Risk detection') ? Risks : Locked,
+      'Intelligence',
+    ])
+  if (can('billing.manage')) links.push(['billing', 'Billing', CreditCard, Billing, 'Workspace'])
+  if (can('audit.read')) links.push(['security', 'Security Center', ShieldAlert, Security, 'Workspace'])
+  if (can('workspace.edit')) links.push(['settings', 'Settings', Settings2, Settings, 'Workspace'])
   if (section === 'setup' && space.step < 4) return <Setup />
   if (section === 'setup' && space.step === 4) return <Navigate to={pathTo(space.slug)} replace />
-  const current = links.find((row) => row[0] === section)
+  links.push(['notifications', 'Notifications', Bell, Notifications, 'Personal'])
+  if (can('automations.manage'))
+    links.push(['automations', 'Automations', Workflow, Automations, 'Intelligence'])
+  const current =
+    section === 'preferences'
+      ? ['preferences', 'Preferences', SlidersHorizontal, Preferences]
+      : links.find((row) => row[0] === section)
   if (!current)
     return (
       <Status
         title={
-          ['settings', 'setup'].includes(section) ? '403 · Access denied' : '404 · Page not found'
+          [
+            'settings',
+            'setup',
+            'analytics',
+            'risks',
+            'automations',
+            'billing',
+            'security',
+          ].includes(section)
+            ? '403 · Access denied'
+            : '404 · Page not found'
         }
       >
         <Link className="btn" to={pathTo(space.slug)}>
@@ -199,7 +215,17 @@ function Shell({ list, section, projectId }) {
   const [, label, , Page] = current
   const navigation = (
     <>
-      <Logo />
+      {space.features.includes('Branding') && space.logo ? (
+        <Link
+          to={pathTo(space.slug)}
+          className="brandSymbol"
+          style={{ borderColor: space.brandColor }}
+        >
+          {space.logo} · {space.name}
+        </Link>
+      ) : (
+        <Logo />
+      )}
       <div className="switch">
         <select
           aria-label="Switch workspace"
@@ -217,22 +243,34 @@ function Shell({ list, section, projectId }) {
           <option value="+">+ New workspace</option>
         </select>
       </div>
-      <nav>
-        {links.map(([page, name, Icon]) => (
-          <NavLink
-            key={page}
-            title={name}
-            to={pathTo(space.slug, page)}
-            onClick={() => toggle(false)}
-          >
-            <Icon />
-            <span>{name}</span>
+      <nav aria-label="Workspace navigation">
+        {['Work', 'Intelligence', 'Workspace', 'Personal'].map((group) => {
+          const items = links.filter((row) => row[4] === group)
+          if (!items.length) return null
+          return (
+            <div className="navSection" key={group}>
+              <span className="navGroup">{group}</span>
+              {items.map(([page, name, Icon]) => (
+                <NavLink
+                  key={page}
+                  title={name}
+                  aria-label={name}
+                  to={pathTo(space.slug, page)}
+                  onClick={() => toggle(false)}
+                >
+                  <Icon />
+                  <span>{name}</span>
+                </NavLink>
+              ))}
+            </div>
+          )
+        })}
+        <div className="navSection">
+          <NavLink to="/workspaces" title="All workspaces">
+            <Building2 />
+            <span>All workspaces</span>
           </NavLink>
-        ))}
-        <NavLink to="/workspaces" title="All workspaces">
-          <Building2 />
-          <span>All workspaces</span>
-        </NavLink>
+        </div>
       </nav>
       <button title="Log out" onClick={() => signOut().catch((e) => toast.error(e.message))}>
         <LogOut />
@@ -250,12 +288,18 @@ function Shell({ list, section, projectId }) {
       )}
       <main>
         <header className="row">
-          <button className="mobileOnly" aria-label="Open navigation" onClick={() => toggle(true)}>
+          <button
+            className="mobileOnly"
+            aria-label="Open navigation"
+            aria-expanded={open}
+            onClick={() => toggle(true)}
+          >
             <Menu />
           </button>
           <button
             className="desktopOnly"
             aria-label="Toggle sidebar"
+            aria-expanded={!mini}
             onClick={() => collapse(!mini)}
           >
             <PanelLeft />
@@ -285,7 +329,13 @@ function Shell({ list, section, projectId }) {
               </button>
             )}
           </div>
-          {projectId ? <Project id={projectId} /> : <Page />}
+          {projectId ? (
+            <Project id={projectId} />
+          ) : (
+            <Suspense fallback={<Pending />}>
+              <Page />
+            </Suspense>
+          )}
         </div>
       </main>
       {invite && (
@@ -337,7 +387,7 @@ export default function Workspace({ invitation }) {
         base,
       }}
     >
-      <WorkProvider>
+      <WorkProvider key={slug}>
         <Shell list={list.data} section={section || 'projects'} projectId={projectId} />
       </WorkProvider>
     </Space.Provider>

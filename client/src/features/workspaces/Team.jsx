@@ -8,16 +8,17 @@ export default function Team() {
   const { people, projects, base, can, pending = [] } = useSpace(),
     write = useWrite()
   const { tasks, open, project } = useWork()
-  const [params] = useSearchParams()
-  const [profile, view] = useState(params.get('member'))
-  const selected = people.find((p) => p._id === profile)
-  const assigned = (person) =>
-    tasks.filter(
-      (t) =>
-        t.assigneeId === person.userId &&
-        t.status !== 'Completed' &&
-        project(t.projectId)?.status !== 'Archived',
-    )
+  const [params, setParams] = useSearchParams()
+  const view = (member) => setParams(member ? { member } : {}, { replace: true })
+  const selected = people.find((p) => p._id === params.get('member'))
+  const work = new Map()
+  for (const t of tasks) {
+    if (!t.assigneeId || t.status === 'Completed' || project(t.projectId)?.status === 'Archived')
+      continue
+    if (!work.has(t.assigneeId)) work.set(t.assigneeId, [])
+    work.get(t.assigneeId).push(t)
+  }
+  const assignments = work.get(selected?.userId) || []
   const [department, selectDepartment] = useState('')
   const [search, setSearch] = useState(''),
     [role, setRole] = useState(''),
@@ -93,7 +94,7 @@ export default function Team() {
               <small>
                 {p.weeklyCapacityHours} h/week ·{' '}
                 {projects.filter((t) => t.memberIds.includes(p.userId)).length} visible projects ·{' '}
-                {assigned(p).length} open tasks
+                {work.get(p.userId)?.length || 0} open tasks
               </small>
               {p.skills.length > 0 && <small>{p.skills.join(', ')}</small>}
             </div>
@@ -151,18 +152,12 @@ export default function Team() {
           </p>
           <h3 className="mt-5">Visible open work</h3>
           <small>
-            {assigned(selected).reduce(
-              (sum, t) => sum + (t.remainingHours ?? t.estimatedHours ?? 0),
-              0,
-            )}{' '}
+            {assignments.reduce((sum, t) => sum + (t.remainingHours ?? t.estimatedHours ?? 0), 0)}{' '}
             known hours ·{' '}
-            {
-              assigned(selected).filter((t) => t.estimatedHours == null && t.remainingHours == null)
-                .length
-            }{' '}
+            {assignments.filter((t) => t.estimatedHours == null && t.remainingHours == null).length}{' '}
             missing estimates
           </small>
-          {assigned(selected).map((t) => (
+          {assignments.map((t) => (
             <button
               className="linkedTask"
               key={t._id}

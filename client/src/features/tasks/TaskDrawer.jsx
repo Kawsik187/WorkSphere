@@ -1,3 +1,4 @@
+import { Matches } from '../intelligence/Matches'
 import { useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { motion } from 'framer-motion'
@@ -20,7 +21,8 @@ function Choice({ name, label, options, selected }) {
   )
 }
 function Fields({ task: t, parent, all, manage }) {
-  const { people } = useSpace()
+  const { people, space } = useSpace()
+  const [assignee, assign] = useState(t.assigneeId || '')
   const siblings = all.filter((other) => other._id !== t._id && other.projectId === parent._id)
   return (
     <>
@@ -57,7 +59,7 @@ function Fields({ task: t, parent, all, manage }) {
         <>
           <label>
             Assignee
-            <select name="assigneeId" defaultValue={t.assigneeId || ''}>
+            <select name="assigneeId" value={assignee} onChange={(e) => assign(e.target.value)}>
               <option value="">Unassigned</option>
               {people
                 .filter((p) => parent.memberIds.includes(p.userId))
@@ -123,6 +125,9 @@ function Fields({ task: t, parent, all, manage }) {
               placeholder="React, CSS"
             />
           </label>
+          {space.features.includes('Recommendations') && (
+            <Matches key={parent._id} task={t} parent={parent} assign={assign} />
+          )}
           <label>
             Labels
             <input name="tags" defaultValue={t.tags?.join(', ')} placeholder="Design, Frontend" />
@@ -260,6 +265,8 @@ function Discussion({ item, parent, path, archived }) {
       )}
       {files.error || !files.data ? (
         <Pending query={files} />
+      ) : !files.data.length ? (
+        <small>No attachments yet.</small>
       ) : (
         files.data.map((f) => (
           <div className="spread note" key={f._id}>
@@ -294,16 +301,17 @@ function TaskHistory({ item }) {
   const { base } = useSpace(),
     { person } = useWork()
   const query = useData(base + '/projects/' + item.projectId + '/activity')
+  if (query.error || !query.data) return <Pending query={query} />
+  const history = query.data.filter((a) => a.taskId === item._id)
   return (
     <>
       <h3>Recent activity</h3>
-      {query.data
-        ?.filter((a) => a.taskId === item._id)
-        .map((a) => (
-          <small key={a._id}>
-            {person(a.userId)} · {a.summary}
-          </small>
-        ))}
+      {!history.length && <small>No recent activity for this task.</small>}
+      {history.map((a) => (
+        <small key={a._id}>
+          {person(a.userId)} · {a.summary}
+        </small>
+      ))}
     </>
   )
 }
@@ -376,10 +384,17 @@ export function TaskDrawer({ drawer, close }) {
             <Dialog.Close className="closeDrawer" aria-label="Close task">
               <X />
             </Dialog.Close>
-            <Dialog.Title className="text-xl font-bold pr-10">
-              {existing
-                ? '#' + original.taskNumber + ' · ' + (current?.title || 'Task unavailable')
-                : 'New task'}
+            <Dialog.Title className="text-xl font-semibold pr-10">
+              {existing ? (
+                <>
+                  <span className="font-mono text-sm text-zinc-500 mr-2">
+                    #{original.taskNumber}
+                  </span>
+                  {current?.title || 'Task unavailable'}
+                </>
+              ) : (
+                'New task'
+              )}
             </Dialog.Title>
             <Dialog.Description className="muted">
               {parent?.name || 'Choose an active project'}

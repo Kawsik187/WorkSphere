@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => {
         output: {
           codeSplitting: {
             groups: [
+              { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|react-router-dom|scheduler)/ },
+              { name: 'query', test: /node_modules[\\/]@tanstack[\\/]react-query/ },
+              { name: 'charts', test: /node_modules[\\/](recharts|d3-|victory-vendor)/ },
               { name: 'motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)/ },
             ],
           },

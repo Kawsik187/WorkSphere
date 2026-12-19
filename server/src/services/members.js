@@ -1,15 +1,14 @@
+import { sendNotice } from './notifications.js'
 import bcrypt from 'bcrypt'
 import { transaction, Tenant, User } from '../models/index.js'
 import { env, hash, random } from '../config/index.js'
 import { reject } from '../utils/http.js'
 import { mail } from './mail.js'
-import { audit, capacity, conflict, missing, resolve, mutate } from './tenants.js'
+import { audit, conflict, missing, resolve, mutate } from './tenants.js'
 
 const pending = { status: 'pending' }
-const available = async (db) => {
-  const { count, limit } = await capacity(db, 'members')
-  if (count >= limit) conflict('The workspace has reached its member limit.')
-}
+import { enforce } from './entitlements.js'
+const available = (db) => enforce(db, 'members')
 export const invitations = (ctx) =>
   ctx.db.invitations.list(pending, 'email role expiresAt createdAt')
 export async function invite(ctx, data, id) {
@@ -88,6 +87,13 @@ export function accept(user, slug, token) {
       : await db.members.create(values)
     await db.invitations.update({ _id: row._id }, { status: 'accepted' })
     await User.updateOne({ _id: user._id }, { $addToSet: { workspaceIds: tenant._id } })
+    await sendNotice(ctx, {
+      userId: row.invitedBy,
+      type: 'invitation',
+      priority: 'Important',
+      title: 'Workspace invitation accepted',
+      deduplicationKey: 'joined:' + row._id,
+    })
     await audit(ctx, 'invitation.accepted', 'membership', joined._id, { role: row.role })
     return { slug, role: row.role }
   })

@@ -17,6 +17,7 @@ const manager = [
   'analytics.read',
   'risks.read',
   'recommendations.read',
+  'automations.manage',
 ]
 const roles = {
   Employee: basic,
@@ -35,7 +36,11 @@ const roles = {
 export const permissions = (role) => (Object.hasOwn(roles, role) ? roles[role] : [])
 export function requirePermission(member, action) {
   if (!permissions(member.role).includes(action))
-    reject(403, 'Your workspace role does not allow this action.', 'FORBIDDEN')
+    reject(
+      403,
+      'Your workspace role does not allow this action.',
+      action === 'billing.manage' ? 'BILLING_PERMISSION_REQUIRED' : 'FORBIDDEN',
+    )
 }
 export function visibleProjects(userId) {
   return { $or: [{ visibility: 'Workspace' }, { visibility: 'Private', memberIds: userId }] }

@@ -35,10 +35,40 @@ try {
         globalRole: 'User',
       },
     },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   )
   if (!(await bcrypt.compare(password, user.passwordHash)))
     throw Error('Existing account preserved. Its password differs from the local credentials.')
+  const adminPath = '.local/admin.json',
+    adminEmail = 'platform-admin@worksphere.test'
+  try {
+    await writeFile(
+      adminPath,
+      JSON.stringify({ email: adminEmail, password: random().slice(0, 24) }, null, 2),
+      { flag: 'wx', mode: 0o600 },
+    )
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+  }
+  const credentials = JSON.parse(await readFile(adminPath, 'utf8'))
+  const admin = await User.findOneAndUpdate(
+    { email: adminEmail },
+    {
+      $setOnInsert: {
+        email: adminEmail,
+        name: 'Local administrator',
+        passwordHash: await bcrypt.hash(credentials.password, 12),
+        isEmailVerified: true,
+        globalRole: 'SuperAdmin',
+      },
+    },
+    { upsert: true, returnDocument: 'after' },
+  )
+  if (
+    admin.globalRole !== 'SuperAdmin' ||
+    !(await bcrypt.compare(credentials.password, admin.passwordHash))
+  )
+    throw Error('Existing account preserved. Check local administrator credentials.')
   const pathTeam = '.local/team.json'
   try {
     await writeFile(
@@ -63,7 +93,7 @@ try {
     const account = await User.findOneAndUpdate(
       { email },
       { $setOnInsert: { email, name, passwordHash, isEmailVerified: true, globalRole: 'User' } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     )
     if (!(await bcrypt.compare(password, account.passwordHash)))
       throw Error('Existing account preserved. Check local team credentials.')
@@ -118,7 +148,7 @@ try {
     )
   }
   console.log(
-    'Development accounts ready. Read .local/demo.json and .local/team.json for credentials.',
+    'Development accounts ready. Local credentials are in .local/demo.json, team.json and admin.json.',
   )
 } finally {
   await mongoose.disconnect()

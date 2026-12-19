@@ -18,6 +18,7 @@ import { format } from 'date-fns'
 import { Logo, Submit, Password, ErrorMessage, Modal } from '../components/ui'
 import { api } from '../services/api'
 import { useAuth, useTheme } from '../context/Account'
+
 function Profile() {
   const { user, update } = useAuth(),
     { mode, setMode } = useTheme()
@@ -33,10 +34,13 @@ function Profile() {
     defaultValues: {
       name: user.name,
       bio: user.bio || '',
+      dateOfBirth: user.dateOfBirth || '',
+      phone: user.phone || '',
       timezone: user.preferences?.timezone || (zones.includes(local) ? local : 'UTC'),
       theme: mode,
     },
   })
+
   async function save(data) {
     try {
       update(await api('me', data, 'PATCH'))
@@ -47,34 +51,42 @@ function Profile() {
       setError(e)
     }
   }
+
   async function resend() {
     setSending(true)
     try {
-      await api('resend-verification', {})
-      toast.success('Verification email sent')
+      const { verified } = await api('resend-verification', {})
+      if (verified) {
+        update(await api('me'))
+        toast.success('Email already verified')
+      } else
+        toast.success(
+          __LOCAL_MAIL__ ? 'New verification link saved in .local/mail' : 'Verification email sent',
+        )
     } catch (e) {
       toast.error(e.message)
     } finally {
       setSending(false)
     }
   }
+
   return (
     <>
       {!user.isEmailVerified && (
-        <section className="notice">
+        <section className="notice border border-[var(--line)]">
           <Mail />
           <div>
             <b>Verify your email</b>
-            <p>Open the link sent to {user.email}.</p>
-            {__LOCAL_MAIL__ && <p>Development inbox · .local/mail</p>}
+            <p>Use the latest verification link for {user.email} or request a new one.</p>
+            {__LOCAL_MAIL__ && <p className="font-mono text-xs">Development inbox · .local/mail</p>}
           </div>
-          <button className="btn" disabled={sending} onClick={resend}>
+          <button type="button" className="btn" disabled={sending} onClick={resend}>
             Resend link
           </button>
         </section>
       )}
       {user.isEmailVerified && (
-        <Link className="notice workspaceEntry" to="/workspaces">
+        <Link className="notice workspaceEntry border border-[var(--line)]" to="/workspaces">
           <Building2 />
           <div>
             <b>Workspaces</b>
@@ -83,23 +95,51 @@ function Profile() {
         </Link>
       )}
       <section className="panel">
-        <div className="row">
+        <div className="row pb-5 mb-5 border-b border-[var(--line)]">
           <span className="avatar">{user.name[0].toUpperCase()}</span>
           <div className="min-w-0">
             <h2>{user.name}</h2>
             <p className="muted">{user.email}</p>
           </div>
           {user.isEmailVerified && (
-            <span className="inline-flex gap-1 items-center text-green-600">
-              <CheckCircle2 /> Verified
+            <span
+              className="ml-auto inline-flex gap-1.5 items-center text-xs font-mono px-2.5 py-1 rounded-md"
+              style={{ color: 'var(--success)', background: 'var(--soft-success)' }}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" /> Verified
             </span>
           )}
         </div>
-        <form onSubmit={handleSubmit(save)}>
-          <label>
-            Full name
-            <input required maxLength={80} {...register('name')} />
-          </label>
+        <form className="mt-0" onSubmit={handleSubmit(save)}>
+          <div className="pair">
+            <label>
+              Full name
+              <input required maxLength={80} {...register('name')} />
+            </label>
+            <label>
+              Email
+              <input type="email" value={user.email} readOnly disabled />
+            </label>
+          </div>
+          <div className="pair">
+            <label>
+              Date of birth
+              <input
+                type="date"
+                max={new Date().toISOString().slice(0, 10)}
+                {...register('dateOfBirth')}
+              />
+            </label>
+            <label>
+              Phone number
+              <input
+                type="tel"
+                maxLength={30}
+                placeholder="+1 555 010 2030"
+                {...register('phone')}
+              />
+            </label>
+          </div>
           <label>
             Bio
             <textarea
@@ -138,6 +178,7 @@ function Profile() {
     </>
   )
 }
+
 function Security() {
   const {
     register,
@@ -146,6 +187,7 @@ function Security() {
   } = useForm()
   const { clear } = useAuth()
   const [error, setError] = useState()
+
   async function save(data) {
     try {
       await api('change-password', data)
@@ -155,10 +197,11 @@ function Security() {
       setError(e)
     }
   }
+
   return (
     <section className="panel">
       <h2>Change password</h2>
-      <p className="muted">Changing your password signs you out on every device.</p>
+      <p className="muted mt-1">Changing your password signs you out on every device.</p>
       <form onSubmit={handleSubmit(save)}>
         <Password label="Current password" field={register('currentPassword')} />
         <Password label="New password" field={register('password')} autoComplete="new-password" />
@@ -171,6 +214,7 @@ function Security() {
     </section>
   )
 }
+
 function Sessions() {
   const { user } = useAuth()
   const { data, error, refetch } = useQuery({
@@ -178,6 +222,7 @@ function Sessions() {
     queryFn: () => api('sessions'),
   })
   const [selected, select] = useState(null)
+
   async function revoke() {
     try {
       await api('sessions/' + selected, {}, 'DELETE')
@@ -189,30 +234,35 @@ function Sessions() {
       select(null)
     }
   }
+
   return (
     <section className="panel">
       <h2>Signed-in devices</h2>
-      <p className="muted">Review your active sessions and sign out other devices.</p>
+      <p className="muted mt-1">Review your active sessions and sign out other devices.</p>
       {error ? (
-        <>
+        <div className="mt-4 flex flex-col items-start gap-3">
           <ErrorMessage error={error} />
-          <button className="btn" onClick={() => refetch()}>
+          <button type="button" className="btn" onClick={() => refetch()}>
             Retry
           </button>
-        </>
+        </div>
       ) : !data ? (
-        <p role="status">Loading sessions…</p>
+        <p className="mt-4 muted" role="status">
+          Loading sessions…
+        </p>
       ) : (
         data.map((s) => (
           <div className="device row" key={s._id}>
             <Monitor />
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <b>{s.current ? 'This device' : 'Other session'}</b>
               <small>{s.agent}</small>
-              <small>Started {format(new Date(s.createdAt), 'PPp')}</small>
+              <small className="font-mono text-xs mt-0.5">
+                Started {format(new Date(s.createdAt), 'PPp')}
+              </small>
             </div>
             {!s.current && (
-              <button className="btn" onClick={() => select(s._id)}>
+              <button type="button" className="btn" onClick={() => select(s._id)}>
                 Revoke
               </button>
             )}
@@ -225,7 +275,7 @@ function Sessions() {
           description="This device will need to sign in again."
           close={() => select(null)}
         >
-          <button className="btn primary" onClick={revoke}>
+          <button type="button" className="btn primary" onClick={revoke}>
             Confirm revocation
           </button>
         </Modal>
@@ -233,23 +283,36 @@ function Sessions() {
     </section>
   )
 }
+
 const sections = [
   ['/app', 'Profile', UserRound, Profile],
   ['/app/security', 'Security', ShieldCheck, Security],
   ['/app/sessions', 'Sessions', Monitor, Sessions],
 ]
+
 export default function Account() {
   const { pathname } = useLocation()
   const [, title, , View] =
     sections.find(([path]) => path === pathname.replace(/\/$/, '')) || sections[0]
-  const { signOut } = useAuth()
+  const { signOut, user } = useAuth()
   const navigate = useNavigate()
   const [open, toggle] = useState(false),
-    [mini, collapse] = useState(false)
+    [mini, setMini] = useState(() => localStorage.getItem('sidebarMini') === '1')
+  const collapse = (next) => {
+    setMini(next)
+    localStorage.setItem('sidebarMini', next ? '1' : '0')
+  }
+
   const navigation = (
     <>
       <Logo />
       <nav>
+        {user.globalRole === 'SuperAdmin' && user.isEmailVerified && (
+          <NavLink to="/admin/dashboard">
+            <ShieldCheck />
+            <span>Platform admin</span>
+          </NavLink>
+        )}
         <NavLink title="Workspaces" to="/workspaces">
           <Building2 />
           <span>Workspaces</span>
@@ -262,6 +325,7 @@ export default function Account() {
         ))}
       </nav>
       <button
+        type="button"
         title="Log out"
         onClick={async () => {
           try {
@@ -277,6 +341,7 @@ export default function Account() {
       </button>
     </>
   )
+
   return (
     <div className={'account ' + (mini ? 'mini' : '')}>
       <aside>{navigation}</aside>
@@ -287,20 +352,28 @@ export default function Account() {
       )}
       <main>
         <header className="row">
-          <button className="mobileOnly" aria-label="Open navigation" onClick={() => toggle(true)}>
+          <button
+            type="button"
+            className="mobileOnly"
+            aria-label="Open navigation"
+            onClick={() => toggle(true)}
+          >
             <Menu />
           </button>
           <button
+            type="button"
             className="desktopOnly"
             aria-label="Toggle sidebar"
             onClick={() => collapse(!mini)}
           >
             <PanelLeft />
           </button>
-          <Link to="/app">Account</Link> / {title}
+          <Link to="/app">Account</Link>
+          <span aria-hidden="true">/</span>
+          <span>{title}</span>
         </header>
         <div className="content">
-          <h1>{title}</h1>
+          <h1 className="font-display text-[34px] font-normal tracking-tight">{title}</h1>
           <View />
         </div>
       </main>

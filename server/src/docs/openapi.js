@@ -1,3 +1,5 @@
+import { filters } from '../services/audit.js'
+import { directory, history, change } from '../routes/admin.js'
 import { z } from 'zod'
 import { input } from '../validators/tenants.js'
 import { schemas } from '../validators/auth.js'
@@ -9,6 +11,8 @@ const user = {
     name: string,
     email: string,
     bio: string,
+    dateOfBirth: string,
+    phone: string,
     preferences: { type: 'object' },
     isEmailVerified: { type: 'boolean' },
     globalRole: string,
@@ -95,6 +99,9 @@ function route(method, path, summary, auth, body, data = { type: 'null' }) {
       (method === 'post' &&
         path.startsWith('/tenants') &&
         !path.endsWith('/accept') &&
+        !path.endsWith('/recommendations') &&
+        !path.endsWith('/automations') &&
+        !path.includes('/billing/') &&
         !path.endsWith('/transfer'))
         ? 201
         : 200]: response,
@@ -111,14 +118,20 @@ function route(method, path, summary, auth, body, data = { type: 'null' }) {
 }
 for (const path of ['health', 'ready'])
   route('get', '/' + path, path, null, null, { type: 'object', properties: { status: string } })
-route('post', '/auth/register', 'Create account and session', null, 'register', login)
+route('post', '/auth/register', 'Create account and session', null, 'register', {
+  type: 'object',
+  properties: { ...login.properties, verificationSent: { type: 'boolean' } },
+})
 route('post', '/auth/login', 'Start session', null, 'login', login)
 route('post', '/auth/refresh', 'Rotate session cookie', 'cookie', null, login)
 route('post', '/auth/logout', 'End current session', 'cookie')
 route('post', '/auth/forgot-password', 'Request a recovery link', null, 'forgot')
 route('post', '/auth/reset-password', 'Consume reset link and end all sessions', null, 'reset')
 route('post', '/auth/verify-email', 'Consume email confirmation', null, 'verify')
-route('post', '/auth/resend-verification', 'Replace verification link', 'bearer')
+route('post', '/auth/resend-verification', 'Replace verification link', 'bearer', null, {
+  type: 'object',
+  properties: { verified: { type: 'boolean' } },
+})
 route(
   'post',
   '/auth/change-password',
@@ -220,7 +233,134 @@ const file = object({
 })
 const comment = object({ _id: string, authorId: string, content: string, mentions: array(string) })
 const base = '/tenants/{slug}'
+const count = { type: 'integer' }
+const period = object({
+  date: string,
+  created: count,
+  completed: count,
+  overdue: count,
+  activity: count,
+})
+const insights = object({
+  from: string,
+  to: string,
+  timezone: string,
+  totals: object({ projects: count, total: count, completed: count, open: count, overdue: count }),
+  daily: array(period),
+  weekly: array(period),
+  progress: array(object({ id: string, name: string, total: count, completed: count })),
+  activity: array(object({ action: string, summary: string })),
+})
+const match = object({
+  candidates: array(
+    object({
+      userId: string,
+      name: string,
+      score: { type: 'number' },
+      matched: array(string),
+      missing: array(string),
+      explanation: string,
+      warnings: array(string),
+    }),
+  ),
+})
+const assessment = object({
+  projectId: string,
+  riskLevel: string,
+  riskScore: count,
+  factors: array(string),
+  recommendations: array(string),
+  evaluatedAt: string,
+})
+const prefs = z.toJSONSchema(input.preferences, { io: 'input' })
 for (const [method, path, title, key, data] of [
+  [
+    'get',
+    '/workload',
+    'Visible allocations for the next seven or thirty days',
+    null,
+    object({
+      rows: array(
+        object({
+          userId: string,
+          hours: { type: 'number' },
+          capacity: { type: 'number' },
+          status: string,
+        }),
+      ),
+      through: string,
+    }),
+  ],
+  ['get', '/tasks/{id}/recommendations', 'Rank project members for a saved task', null, match],
+  [
+    'post',
+    '/recommendations',
+    'Preview recommended assignees without saving',
+    'recommendation',
+    match,
+  ],
+  ['get', '/risks', 'Active project delivery risks', null, array(assessment)],
+  ['get', '/projects/{id}/risk', 'Project delivery risk', null, assessment],
+  [
+    'get',
+    '/notifications',
+    'My delivered messages and unread count',
+    null,
+    object({ unread: count, rows: array(object({ title: string, priority: string })) }),
+  ],
+  ['get', '/notifications/preferences', 'My alert settings', null, prefs],
+  ['patch', '/notifications/preferences', 'Save alert settings', 'preferences', prefs],
+  [
+    'patch',
+    '/notifications/{id}/read',
+    'Read a message',
+    'empty',
+    object({ ok: { type: 'boolean' } }),
+  ],
+  [
+    'patch',
+    '/notifications/read-all',
+    'Read all delivered messages',
+    'empty',
+    object({ ok: { type: 'boolean' } }),
+  ],
+  [
+    'get',
+    '/automations',
+    'My rules, plan limits and recent executions',
+    null,
+    object({
+      rules: array(object({ name: string, trigger: string })),
+      history: array(object({ status: string })),
+      limit: count,
+      count,
+    }),
+  ],
+  ['post', '/automations', 'Create a rule', 'automation', object({ id: string })],
+  ['patch', '/automations/{id}', 'Replace a rule', 'automation', object({ id: string })],
+  [
+    'patch',
+    '/automations/{id}/enabled',
+    'Enable or disable a rule',
+    'enabled',
+    object({ id: string }),
+  ],
+  ['delete', '/automations/{id}', 'Remove a rule', 'empty', object({ id: string })],
+  [
+    'get',
+    '/dashboard',
+    'Current snapshot with local trends and paged activity. Employees see their own assignments and actions.',
+    null,
+    insights,
+  ],
+  [
+    'get',
+    '/analytics',
+    'Manager or owner · Tasks created, due or completed in the selected period',
+    null,
+    insights,
+  ],
+  ['get', '/analytics.csv', 'Manager or owner · Export filtered analytics'],
   ['patch', '/projects/{id}', 'Manager · Edit, archive or restore project', 'editProject', project],
   [
     'get',
@@ -292,7 +432,11 @@ for (const [method, path, title, key, data] of [
         ? input.search
         : path === '/calendar'
           ? input.calendar
-          : null
+          : ['/dashboard', '/analytics', '/analytics.csv', '/workload', '/notifications'].includes(
+                path,
+              )
+            ? input[path.slice(1)]
+            : null
     if (query) {
       const schema = z.toJSONSchema(query, { io: 'input' })
       for (const [name, property] of Object.entries(schema.properties))
@@ -312,6 +456,83 @@ paths[base + '/tasks/{id}/attachments'].post.requestBody.content = {
 paths[base + '/tasks/{id}/attachments/{fileId}'].get.responses[200].content = {
   'application/octet-stream': { schema: binary },
 }
+paths[base + '/analytics.csv'].get.responses[200].content = { 'text/csv': { schema: string } }
+function params(path, validator) {
+  for (const [name, schema] of Object.entries(
+    z.toJSONSchema(validator, { io: 'input' }).properties,
+  ))
+    paths[path].get.parameters.push({ name, schema, in: 'query' })
+}
+route('get', '/plans', 'Public workspace plans', null, null, object({}))
+route(
+  'post',
+  '/webhooks/stripe',
+  'Stripe test event · signed raw JSON',
+  null,
+  z.looseObject({
+    id: z.string(),
+    type: z.string(),
+    livemode: z.literal(false),
+    data: z.object({ object: z.looseObject({}) }),
+  }),
+  object({}),
+)
+paths['/webhooks/stripe'].post.parameters = [
+  { in: 'header', name: 'Stripe-Signature', required: true, schema: string },
+]
+for (const action of ['', '/plans', '/usage', '/checkout', '/portal', '/simulate']) {
+  const body = { '/checkout': input.checkout, '/portal': input.empty, '/simulate': input.simulate }[
+    action
+  ]
+  route(
+    body ? 'post' : 'get',
+    base + '/billing' + action,
+    'billing.manage · workspace subscription ' + action.slice(1),
+    'bearer',
+    body,
+    object({}),
+  )
+}
+for (const suffix of ['security/overview', 'audit-logs', 'audit-logs/{id}', 'audit-logs.csv']) {
+  const path = base + '/' + suffix
+  route(
+    'get',
+    path,
+    'audit.read · ' +
+      suffix +
+      (suffix.endsWith('.csv')
+        ? ' · requires export.read, up to 5000 rows'
+        : ' · lists use 20 rows per page'),
+    'bearer',
+    null,
+    object({}),
+  )
+  if (['audit-logs', 'audit-logs.csv'].includes(suffix)) params(path, filters)
+}
+paths[base + '/audit-logs.csv'].get.responses[200].content = { 'text/csv': { schema: string } }
+for (const suffix of ['dashboard', 'tenants', 'tenants/{id}', 'audit-logs', 'system-health']) {
+  const path = '/admin/' + suffix
+  route(
+    'get',
+    path,
+    'Verified SuperAdmin · ' +
+      suffix +
+      ({ tenants: ' · 15 per page', 'audit-logs': ' · 25 per page' }[suffix] || ''),
+    'bearer',
+    null,
+    object({}),
+  )
+  if (suffix === 'tenants' || suffix === 'audit-logs')
+    params(path, suffix === 'tenants' ? directory : history)
+}
+route(
+  'patch',
+  '/admin/tenants/{id}/status',
+  'Verified SuperAdmin · suspend or reactivate with a reason',
+  'bearer',
+  change,
+  object({ status: string }),
+)
 export const spec = {
   openapi: '3.1.0',
   info: {

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { io } from 'socket.io-client'
 import { toast } from 'sonner'
@@ -51,20 +51,39 @@ export function WorkProvider({ children }) {
       closed = false,
       retried = false
     function resync(event) {
+      if (event === 'subscription.updated') return invalidate()
+      const targeted = {
+        'notification.created': ['/notifications', '/mentions'],
+        'notification.read': ['/notifications', '/mentions'],
+        'risk.updated': ['/risks', '/dashboard', '/analytics'],
+        'automation.executed': ['/tasks', '/automations', '/workload', '/dashboard'],
+      }
       if (event === 'membership.updated' || event === 'project.updated') return invalidate()
-      for (const key of ['/tasks', '/mentions', '/projects/', '/calendar', '/search'])
-        client.invalidateQueries({
-          predicate: (q) =>
-            q.queryKey[0] === 'workspace' &&
-            q.queryKey[1] === userId &&
-            q.queryKey[2]?.startsWith('/' + slug + key),
-        })
+      const keys = targeted[event] || [
+        '/tasks',
+        ...(event === 'task.deleted' ? ['/mentions', '/notifications'] : []),
+        '/projects/',
+        '/calendar',
+        '/search',
+        '/dashboard',
+        '/analytics',
+        '/workload',
+        '/risks',
+        '/automations',
+      ]
+      client.invalidateQueries({
+        queryKey: ['workspace', userId],
+        predicate: (q) => keys.some((key) => q.queryKey[2]?.startsWith('/' + slug + key)),
+      })
     }
     socket.onAny(resync)
     socket.on('connect', () => {
       set(true)
       retried = false
-      if (timer) invalidate()
+      if (timer) {
+        invalidate()
+        toast.success('Live updates restored')
+      }
     })
     async function reconnect() {
       if (closed || retried) return
@@ -97,13 +116,22 @@ export function WorkProvider({ children }) {
       window.removeEventListener('keydown', shortcut)
     }
   }, [slug, userId, client])
+  const names = useMemo(() => new Map(people.map((p) => [p.userId, p.name])), [people])
+  const parents = useMemo(() => new Map(projects.map((p) => [p._id, p])), [projects])
+  const childCounts = useMemo(() => {
+    const counts = new Map()
+    for (const t of query.data || []) {
+      if (t.parentTaskId) counts.set(t.parentTaskId, (counts.get(t.parentTaskId) || 0) + 1)
+    }
+    return counts
+  }, [query.data])
   if (query.error || !query.data) return <Pending query={query} />
   const tasks = moving ? query.data.map((t) => (t._id === moving._id ? moving : t)) : query.data
-  const person = (id) => people.find((p) => p.userId === id)?.name || 'Unassigned'
-  const project = (id) => projects.find((p) => p._id === id)
+  const person = (id) => names.get(id) || 'Unassigned'
+  const project = (id) => parents.get(id)
   const open = (id) => show({ id })
-  const add = (projectId, status = 'To Do', parentTaskId = null) =>
-    show({ projectId, status, parentTaskId })
+  const add = (projectId, status = 'To Do', parentTaskId = null, assigneeId) =>
+    show({ projectId, status, parentTaskId, assigneeId })
   async function move(item, status, beforeId, position) {
     if (moving) return
     optimistic({ ...item, status, position })
@@ -139,6 +167,8 @@ export function WorkProvider({ children }) {
         moving,
         open,
         add,
+        childCounts,
+        mentionQuery: mentions,
         mentions: mentions.data || [],
         refresh: invalidate,
         today: dayIn(space.timezone),

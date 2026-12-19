@@ -1,59 +1,73 @@
 let access, flight, owner
+let generation = 0
+const changed = () => new Error('Session changed. Try again.')
 export const accessToken = () => access
 export function setAccess(value, userId) {
+  generation++
+  flight = undefined
   access = value
   owner = userId
 }
 async function send(path, body, method) {
-  const response = await fetch('/api/v1/' + (path.startsWith('tenants') ? path : 'auth/' + path), {
-    method: method || (body ? 'POST' : 'GET'),
-    headers: {
-      'X-WorkSphere': '1',
-      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(access ? { Authorization: 'Bearer ' + access } : {}),
+  const response = await fetch(
+    '/api/v1/' + (path.startsWith('tenants') || path.startsWith('admin/') ? path : 'auth/' + path),
+    {
+      method: method || (body ? 'POST' : 'GET'),
+      headers: {
+        'X-WorkSphere': '1',
+        ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        ...(access ? { Authorization: 'Bearer ' + access } : {}),
+      },
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     },
-    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
-  })
+  )
   if (response.ok && response.headers.get('content-disposition')?.includes('attachment'))
     return response.blob()
-  const result = await response
-    .json()
-    .catch(() => ({ message: 'Service unavailable. Please retry.' }))
-  if (!response.ok)
-    throw Object.assign(new Error(result.message), {
-      status: response.status,
-      fields: result.fieldErrors,
+  const result = await response.json().catch(() => null)
+  if (!response.ok || result?.success !== true || !Object.hasOwn(result, 'data'))
+    throw Object.assign(new Error(result?.message || 'Service unavailable. Please retry.'), {
+      status: response.ok ? 502 : response.status,
+      fields: result?.fieldErrors,
     })
   return result.data
 }
 export function refresh() {
   if (!flight) {
+    const started = generation
     const run = async () => {
+      if (generation !== started) throw changed()
       const data = await send('refresh', {})
+      if (generation !== started) throw changed()
       if (owner && owner !== data.user._id)
         throw Object.assign(new Error('Your account changed. Sign in again.'), { status: 401 })
-      setAccess(data.accessToken, data.user._id)
+      access = data.accessToken
+      owner = data.user._id
       return data.user
     }
     flight = (navigator.locks ? navigator.locks.request('ws-refresh', run) : run()).finally(() => {
-      flight = null
+      if (started === generation) flight = null
     })
   }
   return flight
 }
 export async function api(path, body, method) {
-  const previous = access,
+  const started = generation,
+    previous = access,
     identity = owner
   try {
-    return await send(path, body, method)
+    const result = await send(path, body, method)
+    if (started !== generation) throw changed()
+    return result
   } catch (err) {
-    if (err.status !== 401 || path === 'login') throw err
+    if (started !== generation || err.status !== 401 || !identity) throw err
     try {
       if (previous === access) await refresh()
-      if (!identity || identity !== owner) throw new Error('Session changed. Try again.')
-      return await send(path, body, method)
+      if (started !== generation || identity !== owner) throw changed()
+      const result = await send(path, body, method)
+      if (started !== generation) throw changed()
+      return result
     } catch (e) {
-      if (e.status === 401) {
+      if (started === generation && e.status === 401) {
         setAccess(null)
         window.dispatchEvent(new Event('signed-out'))
       }

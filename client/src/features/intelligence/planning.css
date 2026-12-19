@@ -1,0 +1,164 @@
+.planning,
+.planGrid,
+.planRow,
+.matchCard {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  align-content: start;
+}
+.planning > * {
+  min-width: 0;
+}
+.planning .recharts-responsive-container {
+  contain: inline-size;
+  overflow: clip;
+}
+.planGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+}
+.planGrid strong {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  margin-top: 6px;
+  color: var(--ink);
+}
+.planRow {
+  grid-template-columns: 1fr 1.4fr auto;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.planRow button {
+  text-align: left;
+}
+.planning small,
+.matchCard small {
+  color: var(--muted);
+  display: block;
+}
+.planning progress,
+.matchCard progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  --meter: var(--success);
+  accent-color: var(--meter);
+  background: var(--surface-2);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+progress:is([data-state='Overloaded'], [data-state='Critical'], [data-state='High']) {
+  --meter: var(--danger);
+}
+progress:is([data-state='Near capacity'], [data-state='Medium'], [data-state='Incomplete']) {
+  --meter: var(--warning);
+}
+:is(.planning, .matchCard) progress::-webkit-progress-bar {
+  background: var(--surface-2);
+}
+:is(.planning, .matchCard) progress::-webkit-progress-value {
+  background: var(--meter);
+  border-radius: 3px;
+}
+.matchCard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  padding: 16px;
+  gap: 10px;
+  margin: 10px 0;
+  transition: border-color 0.15s ease;
+}
+.matchCard:hover {
+  border-color: var(--line-strong);
+}
+.matchCard b {
+  color: var(--brand);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.planning summary,
+.matchCard summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.workspace aside {
+  overflow-y: auto;
+}
+.noticeBell {
+  position: relative;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .noticeItem[data-unread='true'] {animation:notice-enter .2s ease-out}
+  @keyframes notice-enter {from{opacity:.55;transform:translateY(-3px)}}
+}
+.noticeMenu.panel {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  width: min(360px, 92vw);
+  z-index: 25;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 10px;
+  box-shadow: var(--shadow-float);
+  border: 1px solid var(--line);
+}
+.noticeItem {
+  border-top: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: var(--round-sm);
+  overflow-wrap: anywhere;
+}
+.noticeItem:first-of-type {
+  border-top: 0;
+}
+.noticeItem[data-unread='true'] {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.noticeItem button,
+.tools .noticeItem button {
+  display: block;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  padding: 4px 2px;
+  white-space: normal;
+  font-size: 13.5px;
+}
+.noticeItem small,
+.tools .noticeItem span {
+  display: block;
+}
+.noticeItem small {
+  font-weight: 400;
+}
+.planEventRow {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+@media (max-width: 700px) {
+  .noticeMenu.panel {
+    position: fixed;
+    right: 4vw;
+    top: 64px;
+  }
+  .planRow {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .planGrid {
+    gap: 8px;
+  }
+  .planGrid .panel {
+    padding: 14px;
+  }
+}
