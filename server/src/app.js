@@ -1,6 +1,7 @@
 import { router as tenants } from './routes/tenants.js'
 import { admin } from './routes/admin.js'
 import { spec } from './docs/openapi.js'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import helmet from 'helmet'
 import mongoose from 'mongoose'
@@ -39,6 +40,14 @@ app.use((req, res, next) => {
     reject(403, 'Invalid request source.', 'CSRF')
   next()
 })
+app.use((req, _res, next) => {
+  if (
+    process.env.DISABLE_UPLOADS === 'true' &&
+    req.method === 'POST' &&
+    /^\/api\/v1\/tenants\/[a-z0-9-]+\/tasks\/[a-f0-9-]+\/attachments$/.test(req.path)
+  ) reject(503, 'Attachments are unavailable on this deployment.', 'UPLOADS_DISABLED')
+  next()
+})
 app.use(express.json({ limit: '32kb' }))
 app.get('/api/v1/openapi.json', (_req, res) => res.json(spec))
 app.get('/api/v1/plans', (req, res) => ok(res, plans))
@@ -59,6 +68,16 @@ app.get('/api/v1/ready', async (req, res) => {
 app.use('/api/v1/auth', router)
 app.use('/api/v1/tenants', tenants)
 app.use('/api/v1/admin', admin)
+// Render terminates TLS and serves the built client and API at one origin.
+if (process.env.SERVE_CLIENT === 'true') {
+  const clientDir = fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const indexFile = fileURLToPath(new URL('../../client/dist/index.html', import.meta.url))
+  app.use(express.static(clientDir, { index: false, dotfiles: 'deny' }))
+  // Keep missing API, WebSocket and asset routes out of SPA navigation.
+  app.get(/^\/(?!api(?:\/|$)|socket\.io(?:\/|$)|assets(?:\/|$)).*/, (_req, res) =>
+    res.sendFile(indexFile),
+  )
+}
 app.use(() => reject(404, 'Page not found.', 'NOT_FOUND'))
 app.use((err, req, res, _next) => {
   let { status = 500, message, errorCode = 'INTERNAL_ERROR' } = err
