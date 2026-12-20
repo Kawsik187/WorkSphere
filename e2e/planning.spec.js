@@ -83,7 +83,7 @@ test('review a match, confirm assignment, run a rule and check scoped risk and i
   await expect(page.getByText(/Overloaded · 120%/)).toBeVisible()
   await page.mouse.move(1, 1)
   await expect(page.getByText('Task created', { exact: true })).toHaveCount(0, { timeout: 10000 })
-  await page.screenshot({ path: 'docs/screenshots/workload.png', fullPage: true })
+  await page.screenshot({ path: test.info().outputPath('workload.png'), fullPage: true })
   await page.getByLabel('Workload period').selectOption('month')
   await page.getByLabel('departments').selectOption('Engineering')
   await expect(page.getByText('85.71 h').first()).toBeVisible()

@@ -6,10 +6,6 @@ WorkSphere is a multi-tenant project management application. People can use one 
 
 [Quick start](#quick-start) · [Demo workspaces](#demo-workspaces) · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Deployment](docs/DEPLOYMENT.md)
 
-![WorkSphere dashboard showing workspace activity and project progress](docs/screenshots/overview.png)
-
-[Kanban board](docs/screenshots/board.png) · [Workload](docs/screenshots/workload.png) · [Analytics](docs/screenshots/analytics.png) · [Mobile dashboard](docs/screenshots/employee-overview.png) · [Mobile task details](docs/screenshots/task-mobile.png)
-
 ## Quick start
 
 Use **Node.js 24** and **npm** to match [GitHub Actions](.github/workflows/verify.yml). The default development setup runs without a `.env` file, Docker, or external services. On Windows, use `npm.cmd` and `npx.cmd` if PowerShell blocks scripts.
@@ -182,7 +178,7 @@ npm run test:e2e
 ```
 
 - **Redis coverage** — To match CI, start a disposable Redis instance and set `TEST_REDIS_URL` in the test shell before running the suites. Use `$env:TEST_REDIS_URL = 'redis://127.0.0.1:6379'` in PowerShell or `export TEST_REDIS_URL=redis://127.0.0.1:6379` in a POSIX shell.
-- **Browser tests** — `npm run test:e2e` builds the client, starts a preview, and refreshes tracked images in [docs/screenshots](docs/screenshots). Review screenshot changes before committing.
+- **Browser tests** ? `npm run test:e2e` builds the client and runs Playwright against a local preview. Playwright saves screenshots in the ignored `test-results/` directory.
 - **Mobile accessibility** — After `npm run build`, run `npx playwright test workspace-review` to check 16 workspace pages at 360 × 800 for overflow, browser errors, failed API requests, and axe violations.
 
 ## Deployment

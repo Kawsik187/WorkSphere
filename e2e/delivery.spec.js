@@ -140,7 +140,7 @@ test('project setup, board persistence, live employee collaboration and file acc
     'Build navigation',
   )
   await page.waitForLoadState('networkidle')
-  await page.screenshot({ path: 'docs/screenshots/board.png' })
+  await page.screenshot({ path: test.info().outputPath('board.png') })
   const persisted = page.waitForResponse((r) => r.url().endsWith('/move') && r.status() === 200)
   await page.getByLabel('Drag Build navigation').press('Alt+ArrowDown')
   await persisted
@@ -153,7 +153,7 @@ test('project setup, board persistence, live employee collaboration and file acc
   await employee.getByText('Build navigation').click()
   const panel = employee.getByRole('dialog')
   await employee.waitForTimeout(250)
-  await employee.screenshot({ path: 'docs/screenshots/task-mobile.png' })
+  await employee.screenshot({ path: test.info().outputPath('task-mobile.png') })
   await panel.getByRole('combobox', { name: 'Status' }).selectOption('Completed')
   await click(panel, 'Save task')
   await expect(panel).toHaveCount(0)
@@ -194,7 +194,7 @@ test('project setup, board persistence, live employee collaboration and file acc
   await click(dialog, 'Close task')
   await page.setViewportSize({ width: 375, height: 812 })
   await fits(page)
-  await page.screenshot({ path: 'docs/screenshots/board-mobile.png' })
+  await page.screenshot({ path: test.info().outputPath('board-mobile.png') })
   await page.goto('/app/meridian/calendar')
   await expect(page.getByLabel('Calendar view')).toBeVisible()
   const week = page.waitForResponse((response) => {

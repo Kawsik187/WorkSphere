@@ -27,7 +27,7 @@ test('desktop and mobile landing, sample task edits, menus and protected route',
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(350)
-  await page.screenshot({ path: 'docs/screenshots/home.png' })
+  await page.screenshot({ path: test.info().outputPath('home.png') })
   await fits(page)
   await page.getByRole('link', { name: 'Explore demo' }).click()
   await page.getByRole('button', { name: 'Add task', exact: true }).click()
@@ -45,7 +45,7 @@ test('desktop and mobile landing, sample task edits, menus and protected route',
     await fits(page)
   }
   await page.waitForTimeout(400)
-  await page.screenshot({ path: 'docs/screenshots/mobile.png' })
+  await page.screenshot({ path: test.info().outputPath('mobile.png') })
   await page.getByRole('button', { name: 'Open menu' }).click()
   await page.getByRole('dialog').getByText('FAQ').click()
   await expect(page).toHaveURL(/#faq/)
