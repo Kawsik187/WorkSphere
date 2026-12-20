@@ -4,11 +4,15 @@ import mongoose from 'mongoose'
 import { app } from './app.js'
 import { env, log, prod } from './config/index.js'
 import { connect } from './models/index.js'
+let stage = 'connect-and-initialize-models'
 try {
   await connect()
+  stage = 'verify-replica-set'
   const hello = await mongoose.connection.db.admin().command({ hello: 1 })
   if (!hello.setName && hello.msg !== 'isdbgrid') throw Error('Replica set required')
+  stage = 'initialize-background-jobs'
   app.locals.jobs = await startProcessing()
+  stage = 'start-http-and-websocket'
   const server = app.listen(env.PORT, prod ? '0.0.0.0' : '127.0.0.1', () =>
     log.info({ port: env.PORT }, 'API ready'),
   )
@@ -28,6 +32,20 @@ try {
       process.exit(0)
     })
 } catch (error) {
-  log.error({ type: error.name }, 'Startup failed. Check MongoDB replica set and configuration.')
+  const message = String(error.message || '')
+  const category = /bad auth|authentication failed|auth failed/i.test(message)
+    ? 'authentication'
+    : /not authorized|unauthorized|permission|not allowed/i.test(message)
+      ? 'authorization'
+      : /index|duplicate key/i.test(message)
+        ? 'index-initialization'
+        : /unsupported|not supported|not permitted/i.test(message)
+          ? 'unsupported-operation'
+          : /timeout|timed out|connection refused/i.test(message)
+            ? 'connectivity'
+            : 'unknown'
+  const code = typeof error.code === 'number' ? error.code : undefined
+  const codeName = /^[A-Za-z][A-Za-z0-9_]{0,70}$/.test(error.codeName || '') ? error.codeName : undefined
+  log.error({ stage, type: error.name, code, codeName, category }, 'Startup failed')
   process.exit(1)
 }
