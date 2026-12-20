@@ -172,7 +172,7 @@
   padding: 18px 8px;
   border: 1px dashed var(--line-strong);
   border-radius: var(--round-sm);
-  color: var(--secondary);
+  color: var(--muted);
   font-size: 12.5px;
 }
 .taskCard {
