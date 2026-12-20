@@ -29,7 +29,13 @@ jobs:
           mongo() { docker exec mongo mongosh --quiet --port 27081 --eval "$1"; }
           timeout 60 bash -c 'until docker exec mongo mongosh --quiet --port 27081 --eval "db.adminCommand({ping:1})"; do sleep 1; done'
           mongo 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27081"}]})'
-          mongo 'assert.soon(() => db.hello().isWritablePrimary)'
+          mongo '
+            const deadline = Date.now() + 60000;
+            while (!db.hello().isWritablePrimary) {
+              if (Date.now() >= deadline) throw new Error("MongoDB did not elect a writable primary within 60 seconds");
+              sleep(1000);
+            }
+          '
       - run: npm test -- --coverage
       - run: npm run test:e2e
   containers:
