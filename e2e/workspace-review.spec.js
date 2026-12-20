@@ -74,8 +74,18 @@ test('owner pages fit a small phone and expose accessible controls', async ({ pa
     'preferences',
     'automations',
   ]) {
-    await page.goto('/app/review-team/' + section)
-    await expect(page.locator('.pageTitle h1')).toBeVisible()
+    // Keep one session across sections so page reloads don't exhaust the shared refresh limit.
+    const path = '/app/review-team/' + section
+    if (section === 'dashboard') {
+      await page.goto(path)
+    } else if (section === 'preferences') {
+      await page.getByRole('link', { name: 'Preferences', exact: true }).click()
+    } else {
+      await page.getByRole('button', { name: 'Open navigation' }).click()
+      await page.getByRole('dialog').locator(`a[href="${path}"]`).click()
+    }
+    await expect(page).toHaveURL(path)
+    await expect(page.locator('.pageTitle h1'), section).toBeVisible()
     await expect(page.getByText('Opening workspace…')).toHaveCount(0)
     await expect(page.locator('.content [role=status].animate-pulse')).toHaveCount(0)
     await expect(page.getByText(/403 ·|404 ·|Something went wrong/)).toHaveCount(0)
